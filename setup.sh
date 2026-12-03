@@ -5,35 +5,43 @@
 #
 # It's safe to run again at any time: finished steps are checked and skipped.
 # Before you start, read docs/manual-steps.md (phone settings you change by hand).
-set -euo pipefail
 
 DF_ROOT_SETUP="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=scripts/termux-setup.sh
 . "$DF_ROOT_SETUP/scripts/termux-setup.sh"
 
-trap 'printf "\n"; warn "Stopped. Run bash setup.sh again any time; it continues where it left off."; exit 130' INT
-
 SAMPLE_APK_IN_DEBIAN="root/droidforge-hello/app/build/outputs/apk/debug/app-debug.apk"
 
 run_debian_provision() {
   tx_copy_into_debian
-  info "Copied droidforge's Debian scripts and templates to /opt/droidforge inside Debian."
+  info "Copied droidforge's scripts, templates and dev kit to /opt/droidforge inside Debian."
+  tx_share_adb_keys_with_debian
+  tx_share_port_with_debian
   in_debian bash /opt/droidforge/scripts/debian-provision.sh ||
     die "Setting up Debian didn't finish." \
       "Read the message above, fix what it says, then run bash setup.sh again." \
       "Steps that already worked are skipped next time."
 }
 
-install_claude_code() {
-  step "Claude Code (optional)"
+# Print where Claude Code is inside Debian (e.g. /root/.local/bin/claude), or return 1.
+claude_in_debian() {
   local p
   for p in root/.local/bin/claude usr/local/bin/claude usr/bin/claude; do
     # -L too: the installer creates a symlink whose target only resolves inside Debian.
     if [[ -L $DEBIAN_ROOTFS/$p || -e $DEBIAN_ROOTFS/$p ]]; then
-      ok "Already installed"
+      printf '/%s\n' "$p"
       return 0
     fi
   done
+  return 1
+}
+
+install_claude_code() {
+  step "Claude Code (optional)"
+  if claude_in_debian >/dev/null; then
+    ok "Already installed"
+    return 0
+  fi
   say "Claude Code is the coding agent. It's installed inside Debian with Anthropic's"
   say "official installer ($CLAUDE_INSTALL_URL). You'll log in yourself the first time you run it."
   if ! ask_yes_no "Install Claude Code now?" y; then
@@ -45,6 +53,28 @@ install_claude_code() {
       "Check your internet connection, then run bash setup.sh again." \
       "Or install it by hand inside Debian: curl -fsSL $CLAUDE_INSTALL_URL | bash"
   ok "Installed"
+}
+
+# Tell Claude Code about the dev kit, for every project (user scope).
+# TODO(verify-on-device): `claude mcp add` before the user has logged in.
+register_devkit() {
+  step "Connecting the dev kit to Claude Code"
+  local claude
+  if ! claude=$(claude_in_debian); then
+    info "Claude Code isn't installed, so there's nothing to connect. Other agents can use the"
+    info "dev kit as an MCP server: the command is /root/.local/bin/droidforge-devkit (inside Debian)."
+    return 0
+  fi
+  if in_debian "$claude" mcp get droidforge >/dev/null 2>&1; then
+    ok "Already connected"
+    return 0
+  fi
+  if in_debian "$claude" mcp add --scope user droidforge -- /root/.local/bin/droidforge-devkit >/dev/null; then
+    ok "Claude Code can now use droidforge's build, install, launch, screenshot and logs tools"
+  else
+    warn "Couldn't connect it automatically. Inside Debian, run:"
+    say "  claude mcp add --scope user droidforge -- /root/.local/bin/droidforge-devkit"
+  fi
 }
 
 try_sample_app() {
@@ -75,19 +105,24 @@ try_sample_app() {
 
 print_summary() {
   part "All done"
-  say "Set up: Termux + ADB, Debian, Java, aapt2 (ARM), Android SDK, Gradle settings."
+  say "Set up: Termux + ADB, Debian, Java, aapt2 (ARM), Android SDK, Gradle settings, dev kit."
   say ""
   say "Next steps:"
-  say "  1. Open Debian:           proot-distro login debian"
-  say "  2. Start a project:       cp -r /opt/droidforge/templates/hello-java ~/my-app && cd ~/my-app"
-  say "  3. Start the agent:       claude"
-  say "  4. Build an app:          ./gradlew assembleDebug"
+  say "  1. Open Debian:       proot-distro login debian"
+  say "  2. Start a project:   cp -r /opt/droidforge/templates/hello-java ~/my-app && cd ~/my-app"
+  if claude_in_debian >/dev/null; then
+    say "  3. Start the agent:   claude"
+    say "     Then ask for what you want, e.g. \"turn this into a tip calculator and run it\"."
+    say "     It builds, installs, opens and screenshots the app with droidforge's tools."
+  else
+    say "  3. Build it:          ./gradlew assembleDebug"
+    say "     Install and open:  droidforge-devkit install && droidforge-devkit launch"
+  fi
   say ""
-  say "For now, install and open apps from Termux with adb (the agent's own install,"
-  say "screenshot and tap tools come in a later droidforge version):"
-  say "  adb -s $ADB_SERIAL install -r $DEBIAN_ROOTFS/root/my-app/app/build/outputs/apk/debug/app-debug.apk"
+  say "After a reboot: turn on Wireless debugging, then run this in Termux:"
+  say "  bash $DF_ROOT/scripts/termux-setup.sh adb"
+  say "Check the dev kit any time (inside Debian): droidforge-devkit check"
   say ""
-  say "After a reboot, reconnect ADB with:  bash scripts/termux-setup.sh adb"
   say "Turn off Wireless debugging when you're not developing."
 }
 
@@ -115,14 +150,19 @@ main() {
   tx_check_battery
   tx_install_debian
 
-  part "Part 2 of 3: Debian (Java, Android SDK, Gradle)"
+  part "Part 2 of 3: Debian (Java, Android SDK, Gradle, dev kit)"
   run_debian_provision
 
   part "Part 3 of 3: Extras"
   install_claude_code
+  register_devkit
   try_sample_app
 
   print_summary
 }
 
-main "$@"
+if [[ ${BASH_SOURCE[0]} == "$0" ]]; then
+  set -euo pipefail
+  trap 'printf "\n"; warn "Stopped. Run bash setup.sh again any time; it continues where it left off."; exit 130' INT
+  main "$@"
+fi

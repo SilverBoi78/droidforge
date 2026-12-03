@@ -23,6 +23,8 @@ CMDLINE_TOOLS_DIR="$ANDROID_HOME/cmdline-tools/latest"
 SDKMANAGER="$CMDLINE_TOOLS_DIR/bin/sdkmanager"
 export PATH="$CMDLINE_TOOLS_DIR/bin:$PATH"
 SAMPLE_DIR="$HOME/droidforge-hello"
+DEVKIT_VENV="$HOME/$DEVKIT_VENV_DIR"
+DEVKIT_BIN="$HOME/.local/bin/droidforge-devkit"
 
 deb_check_environment() {
   step "Checking Debian"
@@ -205,6 +207,48 @@ deb_gradle_properties() {
   info "Gradle prints a warning about an 'experimental option' for aapt2. That's expected."
 }
 
+# The dev kit is the MCP server that gives the coding agent its build/test tools.
+deb_install_devkit() {
+  step "droidforge dev kit (the agent's build and test tools)"
+  local src="$DF_ROOT/devkit" hash
+  [[ -f $src/pyproject.toml ]] ||
+    die "The dev kit files are missing from $src." "Run bash setup.sh again in Termux."
+  # Reinstall only when the dev kit's files changed since the last install.
+  hash=$(cd "$src" && find . -type f -not -path './tests/*' -not -name '*.pyc' | LC_ALL=C sort |
+    xargs sha256sum | sha256sum | cut -c1-16)
+  if [[ -x $DEVKIT_VENV/bin/droidforge-devkit && $(state_get devkit_hash) == "$hash" ]]; then
+    ok "Already installed and up to date"
+  else
+    if [[ ! -x $DEVKIT_VENV/bin/python ]]; then
+      python3 -m venv "$DEVKIT_VENV" ||
+        die "Couldn't create a Python environment for the dev kit." "Run inside Debian: apt-get install python3-venv"
+    fi
+    info "Installing the dev kit and the official MCP Python SDK from PyPI. This can take a few minutes."
+    "$DEVKIT_VENV/bin/pip" install --quiet --disable-pip-version-check --upgrade "$src" ||
+      die "Installing the dev kit failed." "Check your internet connection, then run bash setup.sh again."
+    state_set devkit_hash "$hash"
+    ok "Installed"
+  fi
+  mkdir -p "$(dirname "$DEVKIT_BIN")"
+  ln -sf "$DEVKIT_VENV/bin/droidforge-devkit" "$DEVKIT_BIN"
+}
+
+# Can the dev kit reach the device from inside Debian? Not fatal: builds still work without it.
+# TODO(verify-on-device): Debian's adb (own server on port $DEVKIT_ADB_SERVER_PORT, with the
+# keys copied from Termux) connecting to the device next to Termux's adb.
+deb_check_devkit() {
+  step "Checking that the dev kit can reach this device"
+  local out
+  if out=$(cd "$HOME" && "$DEVKIT_BIN" check 2>&1); then
+    ok "Yes: the agent can install, open and screenshot apps"
+  else
+    warn "Not fully working yet. Details:"
+    printf '%s\n' "$out" | sed 's/^/     /'
+    say "Builds still work. Please share this with: bash scripts/termux-setup.sh report (in Termux)."
+  fi
+  _log "devkit check: $out"
+}
+
 deb_build_sample() {
   step "Building the sample app"
   [[ -x $SDKMANAGER ]] || die "The Android SDK isn't set up yet." "Run: bash setup.sh"
@@ -234,6 +278,8 @@ deb_main() {
       deb_accept_licenses
       deb_install_sdk_packages
       deb_gradle_properties
+      deb_install_devkit
+      deb_check_devkit
       ;;
     --build-sample)
       deb_check_environment

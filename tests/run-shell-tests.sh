@@ -169,5 +169,58 @@ if [[ -f $REPO/scripts/termux-setup.sh ]]; then
   eq "wrong code fails" "1" "$?"
 fi
 
+# --- 5. Sharing ADB with Debian, copying into Debian, the final summary ---------
+if [[ -f $REPO/setup.sh ]]; then
+  # shellcheck source=setup.sh
+  . "$REPO/setup.sh"
+  export PREFIX="$WORK/termux-usr"
+  DEBIAN_ROOTFS="$PREFIX/$DEBIAN_ROOTFS_NEW"
+  mkdir -p "$DEBIAN_ROOTFS/etc" "$DEBIAN_ROOTFS/opt" && echo 13.1 >"$DEBIAN_ROOTFS/etc/debian_version"
+
+  ADB_SERIAL="localhost:37865"
+  tx_share_port_with_debian >/dev/null
+  eq "port shared with Debian" "37865" "$(cat "$DEBIAN_ROOTFS/root/.local/state/droidforge/adb_connect_port")"
+  ADB_SERIAL="adb-ME._adb-tls-connect._tcp"
+  tx_share_port_with_debian >/dev/null
+  eq "only localhost ports are shared" "37865" "$(cat "$DEBIAN_ROOTFS/root/.local/state/droidforge/adb_connect_port")"
+
+  mkdir -p "$HOME/.android" && echo private >"$HOME/.android/adbkey" && echo public >"$HOME/.android/adbkey.pub"
+  tx_share_adb_keys_with_debian
+  eq "adb key copied" "private" "$(cat "$DEBIAN_ROOTFS/root/.android/adbkey")"
+  eq "adb key private" "600" "$(stat -c %a "$DEBIAN_ROOTFS/root/.android/adbkey")"
+  tx_share_adb_keys_with_debian
+  eq "no backups when unchanged" "2" "$(find "$DEBIAN_ROOTFS/root/.android" -type f | wc -l | tr -d ' ')"
+  echo new-private >"$HOME/.android/adbkey"
+  tx_share_adb_keys_with_debian
+  eq "changed key replaced, old one kept" "new-private 1" \
+    "$(cat "$DEBIAN_ROOTFS/root/.android/adbkey") $(find "$DEBIAN_ROOTFS/root/.android" -name 'adbkey.droidforge-backup-*' | wc -l | tr -d ' ')"
+
+  # Copy from a throwaway clone that has the junk a developer's clone has.
+  FAKE_CLONE="$WORK/clone"
+  mkdir -p "$FAKE_CLONE"
+  tar -C "$REPO" --exclude=.venv --exclude=__pycache__ --exclude='*.egg-info' --exclude=.pytest_cache \
+    -cf - scripts templates devkit | tar -C "$FAKE_CLONE" -xf -
+  mkdir -p "$FAKE_CLONE/devkit/.venv/bin" "$FAKE_CLONE/devkit/droidforge_devkit/__pycache__" \
+    "$FAKE_CLONE/devkit/x.egg-info" "$FAKE_CLONE/devkit/.pytest_cache"
+  DF_ROOT="$FAKE_CLONE" DF_SCRIPTS="$FAKE_CLONE/scripts" tx_copy_into_debian
+  check "devkit copied" test -f "$DEBIAN_ROOTFS/opt/droidforge/devkit/pyproject.toml"
+  check "no venv copied" not test -e "$DEBIAN_ROOTFS/opt/droidforge/devkit/.venv"
+  eq "no caches copied" "" "$(find "$DEBIAN_ROOTFS/opt/droidforge/devkit" -name __pycache__ -o -name '*.egg-info' -o -name .pytest_cache)"
+  check "scripts copied" test -f "$DEBIAN_ROOTFS/opt/droidforge/scripts/debian-provision.sh"
+  eq "repo path recorded" "$FAKE_CLONE" "$(cat "$DEBIAN_ROOTFS/opt/droidforge/termux-repo-path")"
+
+  mkdir -p "$DEBIAN_ROOTFS/root/.local/bin" && ln -sf /root/.local/share/claude/versions/1/claude "$DEBIAN_ROOTFS/root/.local/bin/claude"
+  eq "finds claude (dangling symlink)" "/root/.local/bin/claude" "$(claude_in_debian)"
+  summary=$(ADB_SERIAL=localhost:37865 print_summary 2>&1)
+  check "summary has no port" not grep -q '37865' <<<"$summary"
+  check "summary has reconnect command" grep -qF "bash $REPO/scripts/termux-setup.sh adb" <<<"$summary"
+  check "summary mentions claude" grep -q 'Start the agent' <<<"$summary"
+fi
+
+# --- 6. Shell and dev kit agree ------------------------------------------------
+check "dev kit default adb port matches versions.env" \
+  grep -q "adb_server_port: str = \"$DEVKIT_ADB_SERVER_PORT\"" "$REPO/devkit/droidforge_devkit/config.py"
+check "dev kit venv path matches" grep -q "DEVKIT_VENV=\"\$HOME/\$DEVKIT_VENV_DIR\"" "$REPO/scripts/debian-provision.sh"
+
 printf '\n%d passed, %d failed\n' "$pass" "$fail"
 ((fail == 0))

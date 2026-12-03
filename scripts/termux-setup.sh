@@ -225,6 +225,7 @@ tx_setup_adb() {
   have adb || die "adb isn't installed." "Run: bash setup.sh"
   if adb_auto_connect; then
     ok "Connected ($ADB_SERIAL)"
+    tx_share_port_with_debian
     return 0
   fi
 
@@ -263,6 +264,38 @@ tx_setup_adb() {
       "Check that Wi-Fi and Wireless debugging are on, then run: bash scripts/termux-setup.sh adb" \
       "See docs/manual-steps.md, step 5."
   ok "Connected ($ADB_SERIAL)"
+  tx_share_port_with_debian
+}
+
+# Tell the dev kit in Debian which port works right now. It reads this file when it
+# needs to reconnect, because it can't always find the port on its own.
+tx_share_port_with_debian() {
+  local rootfs dir port="${ADB_SERIAL##*:}"
+  [[ $ADB_SERIAL =~ ^(localhost|127\.0\.0\.1):[0-9]+$ ]] || return 0
+  rootfs=$(find_debian_rootfs) || return 0
+  dir="$rootfs/root/.local/state/droidforge"
+  if mkdir -p "$dir" && printf '%s\n' "$port" >"$dir/adb_connect_port"; then
+    info "Told the dev kit in Debian about port $port."
+  fi
+}
+
+# The dev kit in Debian uses its own adb. Giving it the same key that Termux paired with
+# means Debian is already trusted, with no second pairing. The key never leaves this device.
+tx_share_adb_keys_with_debian() {
+  local src="$HOME/.android" dst="${DEBIAN_ROOTFS:?}/root/.android" f
+  if [[ ! -f $src/adbkey || ! -f $src/adbkey.pub ]]; then
+    warn "Termux has no ADB key yet, so the dev kit can't use ADB. Pair ADB, then run setup.sh again."
+    return 0
+  fi
+  mkdir -p "$dst"
+  for f in adbkey adbkey.pub; do
+    if [[ -f $dst/$f && $(sha256sum <"$src/$f") == $(sha256sum <"$dst/$f") ]]; then
+      continue
+    fi
+    [[ -f $dst/$f ]] && mv "$dst/$f" "$dst/$f.droidforge-backup-$(date +%Y%m%d-%H%M%S)"
+    cp "$src/$f" "$dst/$f"
+  done
+  chmod 600 "$dst/adbkey"
 }
 
 # adb_get CMD...  — run `adb shell CMD` and print the output without \r.
@@ -373,7 +406,7 @@ tx_install_debian() {
 # Run a command inside Debian.
 in_debian() { proot-distro login "$DEBIAN_DISTRO_ALIAS" -- "$@"; }
 
-# Copy the Debian-side scripts and templates into Debian at /opt/droidforge,
+# Copy the Debian-side scripts, templates and dev kit into Debian at /opt/droidforge,
 # because Debian can't necessarily see Termux's home folder.
 tx_copy_into_debian() {
   local dest="${DEBIAN_ROOTFS:?}/opt/droidforge"
@@ -381,6 +414,10 @@ tx_copy_into_debian() {
   mkdir -p "$dest/scripts"
   cp "$DF_SCRIPTS/lib.sh" "$DF_SCRIPTS/versions.env" "$DF_SCRIPTS/debian-provision.sh" "$dest/scripts/"
   cp -r "$DF_ROOT/templates" "$dest/"
+  tar -C "$DF_ROOT" --exclude=.venv --exclude=__pycache__ --exclude='*.egg-info' \
+    --exclude=.pytest_cache -cf - devkit | tar -C "$dest" -xf -
+  # So the dev kit can tell the user the exact command to reconnect ADB.
+  printf '%s\n' "$DF_ROOT" >"$dest/termux-repo-path"
 }
 
 # A short report to share when something doesn't work: device, versions, end of the
