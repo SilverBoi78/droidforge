@@ -1,0 +1,201 @@
+# Project plan: agent-native Android dev kit (runs ON Android)
+
+> Working name: **TBD** — ask the user to pick one before creating the repo.
+> This plan was written after setting everything up by hand on a real device on 2026-12-02.
+> Everything under "Verified recipe" actually worked. Anything marked **VERIFY ON DEVICE** has not been tested yet.
+
+## 1. Goal
+
+Let anyone with a recent ARM64 Android phone or tablet build real apps **on the device itself**, with a coding agent (Claude Code first; Codex, Gemini CLI, opencode, etc. too) doing the work in a full loop:
+
+```
+agent writes code → build APK → install → open app → screenshot + error logs → agent fixes → repeat
+```
+
+Two parts:
+
+1. **Setup**: one script that installs and configures everything we did by hand, and walks the user through the few phone settings that Android requires a human to flip.
+2. **Dev kit**: an MCP server that gives the agent simple, reliable "buttons" (build, install, open, screenshot, errors, tap/type) on top of Gradle and ADB.
+
+Google's new Android CLI (`android build/install/run/screen capture/input`, released April 2026) is the official desktop version of this idea, but it is **Linux x86_64 / macOS / Windows only**, with no Linux ARM64 build. This project fills that gap for ARM devices. Where it makes sense, mirror Android CLI's command names so agent skills transfer. If Google ever ships an ARM64 build, the dev kit should be able to delegate to it.
+
+## 2. Target environment (v1)
+
+- ARM64 (`aarch64`) Android device, Android 12+. Reference device: **Samsung Galaxy Tab S9** (Snapdragon, One UI 8 / Android 16).
+- Snapdragon devices **cannot** run Android's built-in Linux Terminal (AVF), so v1 uses **Termux + proot-distro Debian**.
+- **Termux from GitHub releases** (`termux/termux-app`, v0.118.3, `arm64-v8a` APK). Not the Play Store.
+- **Debian 13 (trixie)** inside Termux via `proot-distro`.
+- Claude Code installed **inside Debian** with Anthropic's official installer (`curl -fsSL https://claude.ai/install.sh | bash`), which works because Debian is glibc.
+
+## 3. Verified recipe (worked by hand on the Tab S9)
+
+### 3.1 Manual phone settings (a human must do these)
+1. Install Termux APK from GitHub. Samsung **Auto Blocker** may need to be turned off (Settings → Security and privacy → Auto Blocker).
+2. Unlock Developer options (Settings → About tablet → Software information → tap Build number ×7).
+3. Developer options → **Disable child process restrictions** = ON (stops Android 12+'s phantom process killer from killing Gradle).
+   Fallback if missing: `adb shell "settings put global settings_enable_monitor_phantom_procs false"`.
+4. Settings → Apps → Termux → Battery → **Unrestricted**.
+5. Developer options → **Wireless debugging** = ON ("Always allow on this network"). Requires Wi-Fi.
+
+### 3.2 Termux side
+```sh
+pkg update && pkg upgrade
+pkg install android-tools proot-distro
+# Pair once (split screen with Settings → Wireless debugging → Pair device with pairing code):
+adb pair localhost:<PAIRING_PORT>      # then type the 6-digit code
+adb connect localhost:<CONNECT_PORT>   # port from the main Wireless debugging screen
+adb devices                            # → "localhost:NNNNN  device"
+proot-distro install debian
+```
+
+### 3.3 Debian side (`proot-distro login debian`)
+```sh
+apt update && apt upgrade -y
+apt install -y curl git default-jdk-headless unzip aapt
+# Java: OpenJDK 21.0.13 (Debian). Debian package `aapt` 1:14~beta1-3 provides BOTH /usr/bin/aapt and /usr/bin/aapt2 (native arm64).
+```
+
+Android SDK command-line tools: **pin version 13114758 (cmdline-tools 19.0)**.
+```sh
+mkdir -p ~/android-sdk/cmdline-tools && cd ~/android-sdk/cmdline-tools
+curl -fLo tools.zip https://dl.google.com/android/repository/commandlinetools-linux-13114758_latest.zip
+unzip -q tools.zip && mv cmdline-tools latest && rm tools.zip
+echo 'export ANDROID_HOME=$HOME/android-sdk' >> ~/.bashrc
+echo 'export PATH=$ANDROID_HOME/cmdline-tools/latest/bin:$PATH' >> ~/.bashrc
+source ~/.bashrc
+sdkmanager --version                     # → 19.0
+sdkmanager --licenses                    # USER must read and accept
+sdkmanager "platforms;android-34" "build-tools;34.0.0"
+```
+
+**Trap:** do NOT use `commandlinetools-linux_latest.zip`. In current releases `sdkmanager` is a wrapper that calls Google's new `android` binary (Android CLI), which is x86_64-only. On ARM it fails with `.../bin/android: not found` and `unknown (Android CLI)`.
+
+`~/.gradle/gradle.properties`:
+```properties
+android.aapt2FromMavenOverride=/usr/bin/aapt2
+org.gradle.jvmargs=-Xmx2g
+```
+The Gradle plugin prints a harmless "experimental option" warning for the aapt2 override.
+
+### 3.4 Hello-world project that built successfully
+- Java only, no Kotlin, no AndroidX, one Activity, theme `@android:style/Theme.Material.Light`.
+- Android Gradle Plugin **8.5.2**, Gradle **8.7** (wrapper with `distributionSha256Sum`).
+- `compileSdk 34`, `targetSdk 34`, `minSdk 26`, `buildToolsVersion "34.0.0"`.
+- Package `com.example.hello`, activity `.MainActivity`.
+- `./gradlew assembleDebug` → **BUILD SUCCESSFUL in ~20 s** on the Tab S9 (after first-run downloads).
+- Why SDK 34: Debian's aapt2 is from Android 14 sources, so it matches. Newer SDKs are a later experiment.
+
+### 3.5 Install + launch (from Termux, where ADB is paired)
+Debian's files, as seen from Termux, live at:
+```
+$PREFIX/var/lib/proot-distro/containers/debian/rootfs/        # newer proot-distro (this device)
+$PREFIX/var/lib/proot-distro/installed-rootfs/debian/         # older proot-distro — check BOTH
+```
+```sh
+adb install $PREFIX/var/lib/proot-distro/containers/debian/rootfs/root/hello-android/app/build/outputs/apk/debug/app-debug.apk
+adb shell am start -n com.example.hello/.MainActivity
+```
+Both worked.
+
+## 4. Known gotchas (bake all of these into the scripts)
+
+- **Google's x86-only tools:** the Maven aapt2 that Gradle downloads, Android CLI (`android`), SDK `platform-tools` (adb), emulator, NDK/CMake prebuilts, build-tools' native binaries. Use Debian/Termux ARM builds or pure-Java tools.
+- **No emulator on-device.** The device itself is the test device.
+- **ADB connect port changes** after reboot or toggling Wireless debugging. Pairing persists. Auto-discover with `adb mdns services` (`_adb-tls-connect._tcp`); the pairing port is `_adb-tls-pairing._tcp`. **VERIFY ON DEVICE.**
+- **Wi-Fi must be connected** for Wireless debugging (no internet needed).
+- **Two worlds:** Claude Code and builds run in **Debian**. ADB was paired in **Termux** (keys in Termux `~/.android/adbkey*`). The dev kit runs in Debian, so it needs a working ADB there. Options, in order to try (**VERIFY ON DEVICE**):
+  1. `apt install adb` in Debian, copy Termux's `~/.android/adbkey` and `adbkey.pub` into Debian's `/root/.android/` (same keys = already paired), make sure only ONE adb server runs (both share `localhost:5037`, and different adb versions kill each other's server). Then `adb connect localhost:<port>` from Debian.
+  2. Call Termux's `adb` binary from inside Debian (it's Bionic-linked; may or may not run under proot).
+  3. Ask Termux to run adb on Debian's behalf (e.g. small helper on the Termux side).
+- **Never auto-accept the Android SDK license** (no `yes |`). Show it and let the user answer.
+- **Termux add-ons** (e.g. Termux:API) must come from the same source as Termux (GitHub). Optional for v1.
+- **Security:** Wireless debugging = powerful access to the device. Docs must say: only on trusted Wi-Fi, turn off when not developing. Dev kit should not expose a raw "run any adb shell command" tool by default.
+- **Claude Code auto mode** + ADB means the agent can control the device. Mention in docs.
+
+## 5. Repo structure (proposal)
+
+```
+README.md              # what it is, who it's for, quick start, screenshots
+LICENSE                # MIT (user to confirm)
+setup.sh               # entry point, runs in plain Termux
+scripts/
+  termux-setup.sh      # Termux packages, ADB pairing helper, Debian install
+  debian-provision.sh  # runs inside Debian via `proot-distro login debian -- bash ...`
+  lib.sh               # shared helpers: logging, prompts, idempotency checks, rootfs path detection
+  versions.env         # ALL pinned versions + URLs + checksums in one place
+doctor.sh              # checks everything, explains problems in plain English
+devkit/                # Python MCP server (the "buttons")
+  pyproject.toml
+  devkit/server.py
+  devkit/adb.py
+  devkit/gradle.py
+  tests/
+templates/
+  hello-java/          # the verified project from §3.4
+docs/
+  manual-steps.md      # phone settings with screenshots
+  troubleshooting.md
+  how-it-works.md
+  other-agents.md      # Codex / Gemini CLI / opencode MCP config
+CHANGELOG.md
+```
+
+## 6. `setup.sh` requirements
+
+- Runs in **plain Termux**. Checks `uname -m` = `aarch64`; warns otherwise.
+- **Idempotent:** safe to re-run; detects and skips completed steps. First real test is re-running it on the already-set-up Tab S9 without breaking anything.
+- Guided manual steps (§3.1): explain each in plain language, wait for the user, verify where possible (e.g. `adb devices`; `adb shell settings get global settings_enable_monitor_phantom_procs`, **VERIFY ON DEVICE** whether the Developer options toggle sets this same value).
+- ADB pairing helper: discover ports via mDNS if possible; the user types only the 6-digit code. Fallback: ask for the ports.
+- Installs Debian if missing (detect both rootfs layouts), then runs `debian-provision.sh` inside it.
+- Downloads **only** from official sources (Termux repos, Debian, Google `dl.google.com`, Gradle `services.gradle.org`, Anthropic). Verify checksums where published.
+- Claude Code: optional step using Anthropic's official installer. The user logs in themselves.
+- Ends with a plain-English summary and "next: `cd` into a project and run `claude`".
+- Beginner-friendly output: short, numbered, no jargon walls. Every error says what to do next.
+
+## 7. `doctor.sh` checks
+
+Termux source/version · arch · Wi-Fi + Wireless debugging reachable · ADB connected (and reconnect if the port changed) · child-process restriction off · Debian present · Java · `/usr/bin/aapt2` · SDK + pinned cmdline-tools (and NOT the Android CLI wrapper) · platforms/build-tools installed · gradle.properties override · dev kit MCP registered · free storage and RAM. Each failed check gets a one-line fix.
+
+## 8. Dev kit (MCP server)
+
+- **Python**, official MCP Python SDK. Installed in a venv inside Debian (`apt install python3-venv`).
+- Register with Claude Code via `claude mcp add` (and document `.mcp.json` per project). Also document config for other agents.
+- **Tools** (names may mirror Android CLI):
+  - `device_status`: connected? port? auto-reconnect.
+  - `build`: `./gradlew assembleDebug`; return **short** results (success + APK path, or only the error lines with file:line). Never dump full Gradle logs into the agent.
+  - `install`: install the latest built APK (`adb install -r`).
+  - `launch`: read package/launcher activity from the manifest or `cmd package resolve-activity`; `am start`.
+  - `stop` / `uninstall`: limited to the project's own package.
+  - `screenshot`: `adb exec-out screencap -p` → return as **image content**, downscaled to keep tokens low.
+  - `logs`: logcat for the app's PID (`--pid`), plus the crash buffer (`-b crash`). Trimmed.
+  - `ui_tree`: `uiautomator dump` → compact list of on-screen elements with bounds, so taps are precise.
+  - `tap` / `swipe` / `type_text` / `key`: `adb shell input ...`.
+- **Safety:** default scope is the current project's package. No raw `adb shell` tool unless the user opts in. Log every action.
+- Unit-testable without a device (mock the adb/gradle runners) so development on a laptop is possible.
+
+## 9. Milestones
+
+1. **M1:** repo skeleton, README draft, `versions.env`, `docs/manual-steps.md`, `templates/hello-java` (from §3.4), MIT license, private repo.
+2. **M2:** `setup.sh` + `debian-provision.sh` + `lib.sh`. Test by re-running on the Tab S9 (idempotency). Later on a clean Termux install.
+3. **M3:** solve the "two worlds" ADB question (§4), then dev kit `device_status`, `build`, `install`, `launch`, `screenshot`, `logs`.
+4. **M4:** `ui_tree`, `tap`/`type`. End-to-end demo: user says "make me a tip calculator" and the agent builds, installs, checks and fixes it on its own.
+5. **M5:** `doctor.sh`, README polish with screenshots, troubleshooting doc, make the repo public.
+6. **Later:** Kotlin + Jetpack Compose template; newer SDKs (35/36) with a newer ARM aapt2; web-app template; Flutter; an AVF path for devices that support Android's Linux Terminal (Pixels, Galaxy Tab S11, Exynos Galaxys), which needs no proot.
+
+## 10. Development workflow (laptop ↔ tablet)
+
+- **Laptop (CachyOS, x86_64):** write code, run unit tests, push to GitHub. Shell scripts can be linted (`shellcheck`) but not truly run, because they target Termux. Optional: pair the laptop with the tablet over Wireless debugging to test dev kit ADB calls from the laptop.
+- **Tablet:** `git pull`, run the scripts / dev kit for real, report results (or let the tablet's Claude fix and push).
+- Never commit secrets, ADB keys, or personal paths/IPs.
+- Mark anything not yet tested on a device with `TODO(verify-on-device)`.
+
+## 11. Prior art / credits
+
+Termux, proot-distro (Termux team), Debian's Android tools packagers (aapt/aapt2 arm64), AOSP, Google's Android CLI (the desktop equivalent). Related community projects exist (e.g. Claude-Code-on-Termux installers, an ARM64 Android devkit skill for Raspberry Pi/ARM servers). Credit them in the README; don't copy their code without checking their license.
+
+## 12. Instructions for the coding agent starting this repo
+
+1. Read this whole file first.
+2. Ask the user for the **project name** and **license** (suggest MIT). Then create a **private** GitHub repo with `gh repo create`.
+3. Do **M1** only, in small commits with clear messages, then stop and summarize. The user is new to Android development: explain decisions in plain language.
+4. Keep this file in the repo as `docs/PLAN.md` and update it as decisions are made or things get verified.

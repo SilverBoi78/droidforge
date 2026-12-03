@@ -1,0 +1,26 @@
+# Build output
+build/
+.gradle/
+*.apk
+*.aab
+
+# Per-machine files
+local.properties
+.idea/
+*.iml
+.vscode/
+.DS_Store
+
+# Python (dev kit)
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+
+# Secrets — never commit these
+.android/
+adbkey
+adbkey.pub
+*.keystore
+*.jks
+.env
