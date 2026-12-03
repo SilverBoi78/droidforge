@@ -1,6 +1,6 @@
 # Project plan: agent-native Android dev kit (runs ON Android)
 
-> Working name: **TBD** — ask the user to pick one before creating the repo.
+> Name: **droidforge** (chosen 2026-12-02). License: **MIT**. Repo: private GitHub repo `droidforge`.
 > This plan was written after setting everything up by hand on a real device on 2026-12-02.
 > Everything under "Verified recipe" actually worked. Anything marked **VERIFY ON DEVICE** has not been tested yet.
 
@@ -116,7 +116,7 @@ Both worked.
 
 ```
 README.md              # what it is, who it's for, quick start, screenshots
-LICENSE                # MIT (user to confirm)
+LICENSE                # MIT (confirmed)
 setup.sh               # entry point, runs in plain Termux
 scripts/
   termux-setup.sh      # Termux packages, ADB pairing helper, Debian install
@@ -199,3 +199,15 @@ Termux, proot-distro (Termux team), Debian's Android tools packagers (aapt/aapt2
 2. Ask the user for the **project name** and **license** (suggest MIT). Then create a **private** GitHub repo with `gh repo create`.
 3. Do **M1** only, in small commits with clear messages, then stop and summarize. The user is new to Android development: explain decisions in plain language.
 4. Keep this file in the repo as `docs/PLAN.md` and update it as decisions are made or things get verified.
+
+## 13. Decision log
+
+- **2026-12-02 — M1 done.**
+  - Name **droidforge**, license **MIT**, private GitHub repo.
+  - Checksums found and pinned in `scripts/versions.env`:
+    - SDK cmdline-tools 13114758: Google publishes only **SHA-1** (`5fdcc763…6088b041e70`, from `repository2-3.xml`). No official SHA-256 exists, so the scripts must check the SHA-1.
+    - Gradle 8.7: SHA-256 from `services.gradle.org` for the distribution and the wrapper jar. The template's `gradle-wrapper.jar` matches.
+    - Termux v0.118.3 APK: **no checksum published** in the GitHub release. The user installs it by hand, so we only link to it.
+  - `templates/hello-java` uses the Groovy DSL (`build.gradle`, not `.kts`). Groovy files are shorter and easier for beginners to read, and AGP 8.5.2 supports both.
+  - The ARM-specific `aapt2` override stays in the **user-level** `~/.gradle/gradle.properties` (written by setup). The template does not contain it, so the template also builds unchanged on a normal x86 laptop.
+  - TODO(verify-on-device): build `templates/hello-java` exactly as committed on the Tab S9. It was rebuilt from the §3.4 notes, not copied from the device.
