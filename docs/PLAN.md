@@ -137,6 +137,8 @@ docs/
   troubleshooting.md
   how-it-works.md
   other-agents.md      # Codex / Gemini CLI / opencode MCP config
+tests/
+  run-shell-tests.sh   # setup-script tests; run anywhere (fakes in tests/fakes/)
 CHANGELOG.md
 ```
 
@@ -211,3 +213,22 @@ Termux, proot-distro (Termux team), Debian's Android tools packagers (aapt/aapt2
   - `templates/hello-java` uses the Groovy DSL (`build.gradle`, not `.kts`). Groovy files are shorter and easier for beginners to read, and AGP 8.5.2 supports both.
   - The ARM-specific `aapt2` override stays in the **user-level** `~/.gradle/gradle.properties` (written by setup). The template does not contain it, so the template also builds unchanged on a normal x86 laptop.
   - TODO(verify-on-device): build `templates/hello-java` exactly as committed on the Tab S9. It was rebuilt from the §3.4 notes, not copied from the device.
+
+- **2026-12-02 — M2 written on the laptop, not yet run on a device.**
+  - Written on the laptop, tested on the tablet (§10). Claude inside Debian can't run the Termux half, and a bug in `debian-provision.sh` could break the Debian that Claude runs in.
+  - `setup.sh` (Termux) copies `scripts/` and `templates/` into Debian at `/opt/droidforge` and runs `debian-provision.sh` there, because Debian may not see Termux's home folder.
+  - Progress and answers are saved in `~/.local/state/droidforge/` (Termux) as one small file per key. The log is `setup.log` in the same folder (Debian has its own under `/root`).
+  - Existing hand-made setups are respected: an `ANDROID_HOME=` line already in `~/.bashrc` is left alone, and existing `gradle.properties` values are only changed after asking (with a backup). A different cmdline-tools version is moved aside, not deleted.
+  - ADB: the saved port is tried first, then every `_adb-tls-connect._tcp` port from mDNS. Other devices on the same Wi-Fi may show up there too, so each port is tried on `localhost`. Then the user is asked for the port. The serial in use is saved, so `adb -s` is always used (adb may list the same device twice).
+  - Phantom process killer: read `settings_enable_monitor_phantom_procs`. If it isn't `false` after the user flips the switch, offer to set it with ADB. Android 12 (API 31) only gets the `device_config` commands printed.
+  - Optional last step: build `templates/hello-java` in Debian, then install and launch it from Termux. This is the end-to-end check.
+  - The sample app is built in `~/droidforge-hello` with package `com.example.hello`. That's the same package as the hand-made `~/hello-android` on the Tab S9, so installing it replaces that app.
+  - Laptop checks: `bash -n` plus `tests/run-shell-tests.sh` (54 checks, including the ADB logic against a fake `adb`). ShellCheck is still to do.
+  - **M2 device test checklist (Tab S9):**
+    1. Re-run on the already set-up tablet: `bash setup.sh`. Expect every step to say ✓ / already done, with no reinstalls. Report anything that redoes work or asks something odd.
+    2. `bash scripts/termux-setup.sh adb` after toggling Wireless debugging off/on (new port). Does mDNS find it? (TODO(verify-on-device))
+    3. Check what `settings get global settings_enable_monitor_phantom_procs` returns with the Developer options switch ON.
+    4. Check `dumpsys deviceidle whitelist` contains `com.termux` with battery set to Unrestricted.
+    5. Check `echo $TERMUX_VERSION $TERMUX_APK_RELEASE` in Termux.
+    6. Let the sample-app step run: does it build, install and open?
+    7. Later: the same on a clean Termux install.

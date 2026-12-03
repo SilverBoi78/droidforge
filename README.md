@@ -2,8 +2,8 @@
 
 **Build Android apps on your Android device, with a coding agent doing the work.**
 
-> Status: early work in progress (milestone M1). The setup script and the dev kit don't
-> exist yet. See [the plan](docs/PLAN.md).
+> Status: early work in progress (milestone M2). The setup script is written but hasn't been
+> tested on a device yet. The dev kit doesn't exist yet. See [the plan](docs/PLAN.md).
 
 droidforge turns a recent ARM64 Android phone or tablet into a full app-development
 machine. A coding agent (Claude Code first; Codex, Gemini CLI, opencode and others later) can
@@ -40,13 +40,26 @@ mirrors Android CLI's command names where it makes sense.
 
 ## Quick start
 
-Not ready yet. For now:
+1. Install Termux and change the phone settings in **[docs/manual-steps.md](docs/manual-steps.md)**
+   (about 10 minutes, once).
+2. In Termux:
+   ```sh
+   pkg install git
+   git clone https://github.com/SilverBoi78/droidforge
+   cd droidforge
+   bash setup.sh
+   ```
+   The script explains each step and asks before doing anything you need to decide.
+   It's safe to run again: it skips whatever is already done.
+3. When it's finished:
+   ```sh
+   proot-distro login debian
+   cp -r /opt/droidforge/templates/hello-java ~/my-app && cd ~/my-app
+   claude
+   ```
 
-1. Do the phone settings in **[docs/manual-steps.md](docs/manual-steps.md)**.
-2. Follow the hand-verified recipe in [docs/PLAN.md §3](docs/PLAN.md#3-verified-recipe-worked-by-hand-on-the-tab-s9).
-3. Start from the template in [`templates/hello-java`](templates/hello-java).
-
-Later this becomes one command in Termux: `bash setup.sh`.
+After a reboot, Wireless debugging gets a new port. Reconnect with
+`bash scripts/termux-setup.sh adb` (in Termux, inside the `droidforge` folder).
 
 ## What's in the repo
 
@@ -56,7 +69,8 @@ Later this becomes one command in Termux: `bash setup.sh`.
 | `docs/manual-steps.md` | Phone settings you have to change by hand | ✅ |
 | `scripts/versions.env` | Every pinned version, URL and checksum in one place | ✅ |
 | `templates/hello-java/` | Smallest app that builds on ARM | ✅ (re-test on device) |
-| `setup.sh`, `scripts/*.sh` | One-command setup, safe to re-run | M2 |
+| `setup.sh`, `scripts/*.sh` | One-command setup, safe to re-run | ✅ written, testing on device |
+| `tests/run-shell-tests.sh` | Tests for the setup scripts; run on any computer, no device needed | ✅ |
 | `devkit/` | MCP server with the agent's build/test tools | M3–M4 |
 | `doctor.sh` | Checks your setup and explains how to fix problems | M5 |
 
