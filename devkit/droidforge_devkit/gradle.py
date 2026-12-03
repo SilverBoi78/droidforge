@@ -8,7 +8,7 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from .project import find_apks
+from .project import find_apks, human_size
 from .runner import Runner
 
 MAX_ERRORS = 25
@@ -40,8 +40,7 @@ class BuildResult:
         if self.ok:
             lines = [f"BUILD SUCCESSFUL in {self.seconds:.0f}s ({self.task})"]
             if self.apk:
-                size = self.apk.stat().st_size / 1_000_000
-                lines.append(f"APK: {_rel(self.apk, project)} ({size:.1f} MB)")
+                lines.append(f"APK: {_rel(self.apk, project)} ({human_size(self.apk.stat().st_size)})")
             return "\n".join(lines)
 
         head = "BUILD TIMED OUT" if self.timed_out else "BUILD FAILED"

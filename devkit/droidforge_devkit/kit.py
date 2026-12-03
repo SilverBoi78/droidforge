@@ -27,7 +27,7 @@ from pathlib import Path
 from . import gradle, ui
 from .adb import Adb, DeviceError
 from .config import Config
-from .project import AppInfo, ProjectError, app_info, check_apk_in_project, find_project, newest_apk
+from .project import AppInfo, ProjectError, app_info, check_apk_in_project, find_project, human_size, newest_apk
 from .runner import Runner, run
 
 LOG_LEVELS = ("V", "D", "I", "W", "E", "F")
@@ -80,24 +80,30 @@ class DevKit:
         except OSError:
             pass
 
-    # When each app was last launched (device clock), so `logs` can show only what's new.
+    # When each app was last launched (device clock) and its process id then, so `logs` can
+    # show only what's new, even after Android closed the app in the background.
     # Kept in a file so it survives restarts of the MCP server and works from the CLI.
     def _launch_file(self, pkg: str) -> Path:
         return self.cfg.state_dir / f"last-launch-{pkg}"
 
-    def _save_launch_time(self, pkg: str, epoch: str) -> None:
+    def _save_launch(self, pkg: str, epoch: str, pid: str = "") -> None:
         try:
             self.cfg.state_dir.mkdir(parents=True, exist_ok=True)
-            self._launch_file(pkg).write_text(epoch + "\n")
+            self._launch_file(pkg).write_text(f"{epoch}\n{pid}\n")
         except OSError:
             pass
 
-    def _launch_time(self, pkg: str) -> str:
+    def _launch_record(self, pkg: str) -> tuple[str, str]:
+        """(epoch, pid) of the last launch; '' for what isn't known."""
         try:
-            value = self._launch_file(pkg).read_text().strip()
+            values = self._launch_file(pkg).read_text().split() + ["", ""]
         except OSError:
-            return ""
-        return value if value.isdigit() else ""
+            return "", ""
+        epoch, pid = values[:2]
+        return (epoch if epoch.isdigit() else ""), (pid if pid.isdigit() else "")
+
+    def _launch_time(self, pkg: str) -> str:
+        return self._launch_record(pkg)[0]
 
     # Coordinates are pixels in the last screenshot; this is that screenshot's scale.
     def _scale_file(self) -> Path:
@@ -232,7 +238,7 @@ class DevKit:
             info = self.app(project)
             return (
                 f"Installed {info.package} from {apk.relative_to(project)} "
-                f"({apk.stat().st_size / 1_000_000:.1f} MB) in {time.time() - started:.0f}s."
+                f"({human_size(apk.stat().st_size)}) in {time.time() - started:.0f}s."
             )
         code = re.search(r"(INSTALL_[A-Z_]+)", text)
         msg = f"Install failed: {code.group(1) if code else text.strip()[-500:]}"
@@ -253,7 +259,8 @@ class DevKit:
             try:
                 if restart:
                     self.adb.shell("am", "force-stop", pkg)
-                self._save_launch_time(pkg, self.adb.device_epoch())
+                epoch = self.adb.device_epoch()
+                self._save_launch(pkg, epoch)
                 # Launcher-style, so without restart an open app comes back as it was.
                 out = self.adb.bring_to_front(component).alltext
                 if "Error" in out or "Exception" in out:
@@ -263,6 +270,8 @@ class DevKit:
 
                 time.sleep(2 * self.cfg.pause)  # give a crash on start-up a moment to happen
                 pid = self.adb.pidof(pkg)
+                if pid:
+                    self._save_launch(pkg, epoch, pid)
             finally:
                 back = self._back_to_terminal()
         if pid:
@@ -332,10 +341,17 @@ class DevKit:
         pkg = self.app(project).package
         self.adb.ensure_connected()
 
-        since = self._launch_time(pkg) if since_launch else ""
+        since, launch_pid = self._launch_record(pkg) if since_launch else ("", "")
         pid = self.adb.pidof(pkg)
         out: list[str] = []
-        out.append(f"App {pkg}: " + (f"running (pid {pid})." if pid else "not running."))
+        if pid:
+            out.append(f"App {pkg}: running (pid {pid}).")
+        elif launch_pid:
+            # Android may have closed it in the background; its log is still there.
+            out.append(f"App {pkg}: not running anymore. Showing the log of its process from the last launch.")
+            pid = launch_pid
+        else:
+            out.append(f"App {pkg}: not running.")
         if since_launch and not since:
             out.append("(No launch recorded yet, so showing recent lines.)")
 

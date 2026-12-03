@@ -11,6 +11,12 @@ from .runner import Runner
 SETTINGS_FILES = ("settings.gradle", "settings.gradle.kts")
 
 
+def human_size(n_bytes: int) -> str:
+    if n_bytes >= 1_000_000:
+        return f"{n_bytes / 1_000_000:.1f} MB"
+    return f"{max(1, round(n_bytes / 1000))} KB"
+
+
 class ProjectError(Exception):
     """Something about the project the agent can fix (wrong folder, no APK yet, ...)."""
 

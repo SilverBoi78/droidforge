@@ -89,3 +89,25 @@ def test_screenshot_rejects_garbage(kit, device):
     device.screen = b"error: no display"
     with pytest.raises(DeviceError, match="screenshot failed"):
         kit.screenshot()
+
+
+def test_logs_after_android_closed_the_app_use_the_launch_process(kit, device):
+    # Seen on the Tab S9: launch → app running; later Android closes it in the background,
+    # and `logs` showed system lines that merely mentioned the package.
+    kit.build()
+    kit.install()
+    kit.launch()
+    device.running = False
+    device.app_log = "I/MainActivity( 1234): hello from the app\n"
+    out = kit.logs()
+    assert "not running anymore" in out and "hello from the app" in out
+    logcat = [c[1] for c in device.calls if c[0] == "shell" and c[1].startswith("logcat -d -v brief")]
+    assert "--pid=1234" in logcat[-1]
+
+
+def test_sizes_are_readable():
+    from droidforge_devkit.project import human_size
+
+    assert human_size(24_000) == "24 KB"
+    assert human_size(300) == "1 KB"
+    assert human_size(5_400_000) == "5.4 MB"
