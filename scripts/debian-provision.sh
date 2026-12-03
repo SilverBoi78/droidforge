@@ -1,0 +1,252 @@
+#!/usr/bin/env bash
+# droidforge: the Debian side of setup. Runs INSIDE Debian (proot-distro), as root.
+#
+# setup.sh copies this folder to /opt/droidforge in Debian and runs:
+#   proot-distro login debian -- bash /opt/droidforge/scripts/debian-provision.sh
+#
+# Options:
+#   (none)           install Java, aapt2, the Android SDK and Gradle settings
+#   --build-sample   build templates/hello-java in ~/droidforge-hello
+#   --help
+#
+# Safe to run again: every step checks first and skips what's already done.
+
+DF_SCRIPTS="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+DF_ROOT="$(dirname "$DF_SCRIPTS")"
+# shellcheck source=scripts/versions.env
+. "$DF_SCRIPTS/versions.env"
+# shellcheck source=scripts/lib.sh
+. "$DF_SCRIPTS/lib.sh"
+
+export ANDROID_HOME="$HOME/$ANDROID_SDK_DIR_NAME"
+CMDLINE_TOOLS_DIR="$ANDROID_HOME/cmdline-tools/latest"
+SDKMANAGER="$CMDLINE_TOOLS_DIR/bin/sdkmanager"
+export PATH="$CMDLINE_TOOLS_DIR/bin:$PATH"
+SAMPLE_DIR="$HOME/droidforge-hello"
+
+deb_check_environment() {
+  step "Checking Debian"
+  [[ -f /etc/debian_version ]] ||
+    die "This script must run inside Debian." "From Termux, run: bash setup.sh"
+  ((EUID == 0)) ||
+    die "This script must run as root." "From Termux, run: proot-distro login debian (you'll be root there)."
+  ok "Debian $(cat /etc/debian_version) on $(uname -m)"
+}
+
+deb_install_packages() {
+  step "Debian packages ($DEBIAN_PACKAGES)"
+  local -a want missing=()
+  local p
+  read -r -a want <<<"$DEBIAN_PACKAGES"
+  for p in "${want[@]}"; do pkg_installed "$p" || missing+=("$p"); done
+  if ((${#missing[@]} == 0)); then
+    ok "Already installed"
+    return 0
+  fi
+
+  info "Installing: ${missing[*]}. This can take 5–10 minutes the first time."
+  export DEBIAN_FRONTEND=noninteractive
+  local -a opts=(-y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold)
+  apt-get update ||
+    die "Couldn't reach the Debian package servers." "Check your internet connection, then run setup.sh again."
+  apt-get "${opts[@]}" upgrade ||
+    die "Updating Debian packages failed." "Run setup.sh again. If it keeps failing, run 'apt-get upgrade' inside Debian to see why."
+  apt-get "${opts[@]}" install "${missing[@]}" ||
+    die "Installing ${missing[*]} failed." "Run setup.sh again. If it keeps failing, run 'apt-get install ${missing[*]}' inside Debian to see why."
+  ok "Installed ${missing[*]}"
+}
+
+deb_check_tools() {
+  step "Java and aapt2"
+  have java || die "Java is missing." "Run inside Debian: apt-get install default-jdk-headless"
+  ok "$(java -version 2>&1 | head -n1)"
+  [[ -x $DEBIAN_AAPT2_PATH ]] ||
+    die "aapt2 is missing at $DEBIAN_AAPT2_PATH." "Run inside Debian: apt-get install aapt"
+  "$DEBIAN_AAPT2_PATH" version >/dev/null 2>&1 ||
+    die "$DEBIAN_AAPT2_PATH is installed but doesn't run." "Run inside Debian: apt-get install --reinstall aapt"
+  ok "aapt2: $("$DEBIAN_AAPT2_PATH" version 2>&1 | head -n1)"
+}
+
+# Prints what `sdkmanager --version` reports, e.g. 19.0 (empty if it doesn't run).
+sdkmanager_version() {
+  { "$SDKMANAGER" --version 2>/dev/null || true; } | tr -d '\r' | grep -Eo '^[0-9]+(\.[0-9]+)+' | tail -n1
+}
+
+deb_install_cmdline_tools() {
+  step "Android SDK command-line tools $CMDLINE_TOOLS_VERSION"
+  local ver
+  if [[ -x $SDKMANAGER ]]; then
+    ver=$(sdkmanager_version)
+    if [[ $ver == "$CMDLINE_TOOLS_VERSION" ]]; then
+      ok "Already installed (sdkmanager $ver)"
+      return 0
+    fi
+    warn "Found a different version in $CMDLINE_TOOLS_DIR (sdkmanager says: ${ver:-nothing, it did not run})."
+    say "Newer versions call Google's 'android' program, which only runs on x86 computers,"
+    say "so on ARM they fail with '.../bin/android: not found'."
+    ask_yes_no "Replace it with the tested version $CMDLINE_TOOLS_VERSION? (The old one is kept as a backup.)" y ||
+      die "Can't continue with an untested sdkmanager." "Run setup.sh again when you're ready to replace it."
+    local bak
+    bak="$CMDLINE_TOOLS_DIR.old-$(date +%Y%m%d-%H%M%S)"
+    mv "$CMDLINE_TOOLS_DIR" "$bak"
+    info "Moved the old version to $bak"
+  fi
+
+  mkdir -p "$ANDROID_HOME/cmdline-tools"
+  local tmp
+  tmp=$(mktemp -d "$ANDROID_HOME/.download.XXXXXX")
+  info "Downloading from dl.google.com (about $((CMDLINE_TOOLS_SIZE / 1000000)) MB)..."
+  download "$CMDLINE_TOOLS_URL" "$tmp/tools.zip" || {
+    rm -rf "$tmp"
+    die "Download failed." "Check your internet connection, then run setup.sh again."
+  }
+  check_sha1 "$tmp/tools.zip" "$CMDLINE_TOOLS_SHA1" || {
+    rm -rf "$tmp"
+    die "The download doesn't match Google's published checksum, so it wasn't used." \
+      "Run setup.sh again. If this keeps happening, please report it."
+  }
+  ok "Checksum matches Google's published SHA-1"
+  unzip -q "$tmp/tools.zip" -d "$tmp" || { rm -rf "$tmp"; die "Unzipping the SDK tools failed." "Check free storage, then run setup.sh again."; }
+  mv "$tmp/cmdline-tools" "$CMDLINE_TOOLS_DIR"
+  rm -rf "$tmp"
+
+  ver=$(sdkmanager_version)
+  [[ $ver == "$CMDLINE_TOOLS_VERSION" ]] ||
+    die "sdkmanager reports '${ver:-nothing}', expected $CMDLINE_TOOLS_VERSION." \
+      "Run this inside Debian to see the error: $SDKMANAGER --version"
+  ok "Installed (sdkmanager $ver)"
+}
+
+deb_shell_config() {
+  step "Shell settings (~/.bashrc)"
+  local rc="$HOME/.bashrc"
+  if has_block "$rc" android-sdk; then
+    ok "Already set"
+    return 0
+  fi
+  if [[ -f $rc ]] && grep -q 'ANDROID_HOME=' "$rc"; then
+    ok "ANDROID_HOME is already set in ~/.bashrc (left as it is)"
+    return 0
+  fi
+  # shellcheck disable=SC2016  # $HOME and $PATH must stay literal in .bashrc
+  add_block "$rc" android-sdk "export ANDROID_HOME=\"\$HOME/$ANDROID_SDK_DIR_NAME\"
+export PATH=\"\$HOME/.local/bin:\$ANDROID_HOME/cmdline-tools/latest/bin:\$PATH\""
+  ok "Added ANDROID_HOME and PATH (takes effect next time you open Debian)"
+}
+
+deb_accept_licenses() {
+  step "Android SDK license"
+  if [[ -f $ANDROID_HOME/licenses/android-sdk-license ]]; then
+    ok "Already accepted"
+    return 0
+  fi
+  say "Google requires you to read and accept the Android SDK license before downloading the SDK."
+  say "The license will be shown next. Read it (scroll up if needed), then type y and press Enter"
+  say "for each license you accept. droidforge never accepts it for you."
+  pause_for_user "Press Enter to show the license."
+  "$SDKMANAGER" --licenses || true
+  [[ -f $ANDROID_HOME/licenses/android-sdk-license ]] ||
+    die "The Android SDK license wasn't accepted, so the SDK can't be installed." \
+      "Run setup.sh again when you're ready to accept it."
+  ok "Accepted"
+}
+
+deb_install_sdk_packages() {
+  step "Android SDK packages ($SDK_PACKAGES)"
+  local -a want missing=()
+  local p
+  read -r -a want <<<"$SDK_PACKAGES"
+  for p in "${want[@]}"; do
+    [[ -f $ANDROID_HOME/$(sdk_package_dir "$p")/package.xml ]] || missing+=("$p")
+  done
+  if ((${#missing[@]} == 0)); then
+    ok "Already installed"
+    return 0
+  fi
+  info "Installing ${missing[*]} (a few hundred MB)..."
+  "$SDKMANAGER" --install "${missing[@]}" ||
+    die "Installing ${missing[*]} failed." "Check your internet connection, then run setup.sh again."
+  for p in "${missing[@]}"; do
+    [[ -f $ANDROID_HOME/$(sdk_package_dir "$p")/package.xml ]] ||
+      die "$p didn't install." "Run setup.sh again. If it keeps failing, run inside Debian: sdkmanager --install \"$p\""
+  done
+  ok "Installed ${missing[*]}"
+}
+
+deb_gradle_properties() {
+  step "Gradle settings (~/.gradle/gradle.properties)"
+  local gp="$HOME/.gradle/gradle.properties" cur bak
+
+  # Gradle normally downloads Google's aapt2, which is x86-only. Use Debian's ARM build instead.
+  cur=$(prop_get "$gp" android.aapt2FromMavenOverride)
+  if [[ $cur == "$DEBIAN_AAPT2_PATH" ]]; then
+    ok "Gradle already uses Debian's ARM aapt2"
+  elif [[ -z $cur ]]; then
+    prop_set "$gp" android.aapt2FromMavenOverride "$DEBIAN_AAPT2_PATH"
+    ok "Told Gradle to use Debian's ARM aapt2 ($DEBIAN_AAPT2_PATH)"
+  else
+    warn "android.aapt2FromMavenOverride is set to '$cur'."
+    if ask_yes_no "Change it to $DEBIAN_AAPT2_PATH? (A backup of the file is kept.)" y; then
+      bak=$(backup_file "$gp")
+      prop_set "$gp" android.aapt2FromMavenOverride "$DEBIAN_AAPT2_PATH"
+      ok "Changed (backup: $bak)"
+    else
+      warn "Left as it is. Builds fail if that aapt2 doesn't run on ARM."
+    fi
+  fi
+
+  cur=$(prop_get "$gp" org.gradle.jvmargs)
+  if [[ -z $cur ]]; then
+    prop_set "$gp" org.gradle.jvmargs "$GRADLE_JVM_ARGS"
+    ok "Set Gradle's memory limit ($GRADLE_JVM_ARGS)"
+  else
+    ok "Gradle memory setting already present ($cur), left as it is"
+  fi
+  info "Gradle prints a warning about an 'experimental option' for aapt2. That's expected."
+}
+
+deb_build_sample() {
+  step "Building the sample app"
+  [[ -x $SDKMANAGER ]] || die "The Android SDK isn't set up yet." "Run: bash setup.sh"
+  if [[ ! -d $SAMPLE_DIR ]]; then
+    cp -r "$DF_ROOT/templates/hello-java" "$SAMPLE_DIR"
+    info "Copied the template to $SAMPLE_DIR"
+  fi
+  info "The first build downloads Gradle and the Android build plugin. Later builds take seconds."
+  (cd "$SAMPLE_DIR" && ./gradlew assembleDebug) ||
+    die "The sample app didn't build." \
+      "Scroll up for the error (look for lines starting with 'e:' or 'error:' or 'What went wrong')." \
+      "Run setup.sh again to retry; it keeps what's already downloaded."
+  [[ -f $SAMPLE_DIR/app/build/outputs/apk/debug/app-debug.apk ]] ||
+    die "The build said it worked, but there's no APK." "Please report this."
+  ok "Built $SAMPLE_DIR/app/build/outputs/apk/debug/app-debug.apk"
+}
+
+deb_main() {
+  set -euo pipefail
+  case "${1:-}" in
+    "")
+      deb_check_environment
+      deb_install_packages
+      deb_check_tools
+      deb_install_cmdline_tools
+      deb_shell_config
+      deb_accept_licenses
+      deb_install_sdk_packages
+      deb_gradle_properties
+      ;;
+    --build-sample)
+      deb_check_environment
+      deb_build_sample
+      ;;
+    -h | --help) sed -n '2,12p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' ;;
+    *)
+      echo "Unknown option: $1  (try --help)" >&2
+      exit 2
+      ;;
+  esac
+}
+
+if [[ ${BASH_SOURCE[0]} == "$0" ]]; then
+  deb_main "$@"
+fi
