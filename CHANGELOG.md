@@ -5,6 +5,16 @@ All notable changes to droidforge are listed here.
 ## Unreleased
 
 ### Added
+- M3: the dev kit (`devkit/`), an MCP server with `device_status`, `build`, `install`, `launch`,
+  `screenshot` and `logs`, also usable as a command (`droidforge-devkit`). `setup.sh` installs
+  it in Debian, gives it ADB access, and registers it with Claude Code.
+- M2.5: Android 11 support, warnings for 16 KB page-size devices and low RAM, per-brand notes
+  in `docs/manual-steps.md`, and `bash scripts/termux-setup.sh report` for sharing results.
+
+### Fixed
+- The end-of-setup summary printed `adb -s localhost:<port>`, which was wrong after a reboot.
+
+### Added (earlier)
 - M2: `setup.sh` (run in Termux), `scripts/termux-setup.sh`, `scripts/debian-provision.sh`,
   `scripts/lib.sh`. Not yet tested on a device.
 - `tests/run-shell-tests.sh`: tests for the setup scripts that run without a device.

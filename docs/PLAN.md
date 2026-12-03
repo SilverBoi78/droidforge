@@ -124,11 +124,9 @@ scripts/
   lib.sh               # shared helpers: logging, prompts, idempotency checks, rootfs path detection
   versions.env         # ALL pinned versions + URLs + checksums in one place
 doctor.sh              # checks everything, explains problems in plain English
-devkit/                # Python MCP server (the "buttons")
+devkit/                # Python MCP server (the "buttons"); package is droidforge_devkit
   pyproject.toml
-  devkit/server.py
-  devkit/adb.py
-  devkit/gradle.py
+  droidforge_devkit/{server,kit,adb,gradle,project,config,runner,cli}.py
   tests/
 templates/
   hello-java/          # the verified project from §3.4
@@ -232,3 +230,29 @@ Termux, proot-distro (Termux team), Debian's Android tools packagers (aapt/aapt2
     5. Check `echo $TERMUX_VERSION $TERMUX_APK_RELEASE` in Termux.
     6. Let the sample-app step run: does it build, install and open?
     7. Later: the same on a clean Termux install.
+
+- **2026-12-02 — Tab S9 result (user report):** `setup.sh` works, including re-runs and reconnecting ADB after a reboot. After a reboot the user still turns on Wireless debugging by hand. We looked at automating that (grant Termux `WRITE_SECURE_SETTINGS`, Termux:Boot) and **decided not to**: entering it by hand is fine, and it keeps Wireless debugging off unless the user turns it on.
+
+- **2026-12-03 — M2.5: more devices.**
+  - Minimum is now **Android 11** (API 30), the first version with Wireless debugging. Android 11 has no phantom process killer, so that step is skipped. Android 12 (API 31) has no switch, so setup offers the `device_config` fix through ADB.
+  - Setup warns on **16 KB page-size** devices (untested with Termux/proot) and on less than 5 GB RAM.
+  - `bash scripts/termux-setup.sh report` prints device, versions and the end of both logs, with IPs and ADB device IDs removed, for sharing results from other devices.
+  - Brand notes in `docs/manual-steps.md` (Pixel/stock, Samsung, Xiaomi, OnePlus/OPPO/realme). Only Samsung is tested; the rest follow the brands' usual menus.
+
+- **2026-12-03 — M3: dev kit written on the laptop, not yet run on a device.**
+  - **Two worlds (§4), chosen approach: option 1 with a twist.** Debian installs its own `adb` (apt). `setup.sh` copies Termux's `adbkey`/`adbkey.pub` into `/root/.android/`, so Debian is already trusted. The dev kit runs its **own adb server on port 5038**, while Termux's uses 5037. Two servers means no version fights and no "only one server" rule. Termux writes the current connect port into Debian (`/root/.local/state/droidforge/adb_connect_port`) every time it connects; the dev kit also tries mDNS.
+  - Fallbacks, switchable in `~/.config/droidforge/devkit.env` without reinstalling: share Termux's server (`DROIDFORGE_ADB_SERVER_PORT=5037`) or use another adb binary (`DROIDFORGE_ADB=...`).
+  - MCP SDK is **2.x** (`mcp>=2.3,<3`; `FastMCP` was renamed `MCPServer` in 2.0). Sync tools run in a worker thread, so a long build doesn't block the server.
+  - The package is named `droidforge_devkit` (not `devkit`) to avoid clashing with other packages. It installs into a venv at `/root/.local/share/droidforge/devkit-venv`, with `droidforge-devkit` linked into `/root/.local/bin`. It's registered with `claude mcp add --scope user droidforge -- /root/.local/bin/droidforge-devkit`.
+  - Package name and launcher activity come from the built APK via Debian's `aapt dump badging`. Fallback: `applicationId`/`namespace` in `app/build.gradle(.kts)`, plus `cmd package resolve-activity` on the device.
+  - `logs` uses the device clock at launch (`logcat -t <epoch>.000`) plus `--pid`, so it shows only this run of this app. Crash reports are filtered to our package.
+  - `launch` force-stops first, waits about 2 s, and if the process is gone it returns the crash right away. That saves the agent a separate `logs` call in the most common failure.
+  - Screenshots are scaled to 1024 px on the longest side (about 900 tokens on a 16:10 tablet). The tool reports the scale factor so M4's `tap` can convert coordinates.
+  - Laptop tests: 36 pytest tests (fake adb/aapt/Gradle, including real MCP calls in memory), 72 shell checks, plus a clean non-editable install from a copied folder, the same way the tablet does it.
+  - **M3 device test checklist (Tab S9):**
+    1. `git pull` in Termux, then `bash setup.sh`. Expect new steps: Debian installs `adb` + `python3-venv`, then "droidforge dev kit", then "Checking that the dev kit can reach this device". **The last one is the key test.** Paste its output whether it says yes or no.
+    2. In Debian: `droidforge-devkit check`, then from `~/droidforge-hello`: `droidforge-devkit build`, `install`, `launch`, `screenshot shot.png`, `logs`.
+    3. After that works, the same through Claude Code: `cd ~/droidforge-hello && claude`, ask it to "change the greeting text and show me a screenshot".
+    4. Reboot, turn on Wireless debugging, `bash scripts/termux-setup.sh adb` in Termux. Does `droidforge-devkit status` in Debian reconnect without anything else?
+    5. Observe: while the agent runs in Termux, `launch` brings the app to the front, covering Termux. Does split screen help? (UX question for M4.)
+    6. If step 1 says "not fully working": try `echo DROIDFORGE_ADB_SERVER_PORT=5037 > ~/.config/droidforge/devkit.env` in Debian (mkdir the folder first), then `droidforge-devkit check` again, and report both outputs.

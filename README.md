@@ -2,8 +2,9 @@
 
 **Build Android apps on your Android device, with a coding agent doing the work.**
 
-> Status: early work in progress (milestone M2). The setup script is written but hasn't been
-> tested on a device yet. The dev kit doesn't exist yet. See [the plan](docs/PLAN.md).
+> Status: early work in progress (milestone M3). `setup.sh` works on a Galaxy Tab S9. The dev
+> kit (the agent's build and test tools) is written but hasn't been tested on a device yet.
+> See [the plan](docs/PLAN.md).
 
 droidforge turns a recent ARM64 Android phone or tablet into a full app-development
 machine. A coding agent (Claude Code first; Codex, Gemini CLI, opencode and others later) can
@@ -58,6 +59,8 @@ mirrors Android CLI's command names where it makes sense.
    cp -r /opt/droidforge/templates/hello-java ~/my-app && cd ~/my-app
    claude
    ```
+   Ask for what you want ("turn this into a tip calculator"). Claude Code uses droidforge's
+   tools to build the app, install it, open it, take screenshots and read the error logs.
 
 After a reboot, Wireless debugging gets a new port. Reconnect with
 `bash scripts/termux-setup.sh adb` (in Termux, inside the `droidforge` folder).
@@ -72,7 +75,7 @@ After a reboot, Wireless debugging gets a new port. Reconnect with
 | `templates/hello-java/` | Smallest app that builds on ARM | ✅ (re-test on device) |
 | `setup.sh`, `scripts/*.sh` | One-command setup, safe to re-run | ✅ written, testing on device |
 | `tests/run-shell-tests.sh` | Tests for the setup scripts; run on any computer, no device needed | ✅ |
-| `devkit/` | MCP server with the agent's build/test tools | M3–M4 |
+| `devkit/` | MCP server with the agent's build/test tools ([details](devkit/README.md)) | ✅ build, install, launch, screenshot, logs (testing on device); tap/type in M4 |
 | `doctor.sh` | Checks your setup and explains how to fix problems | M5 |
 
 ## Tested devices
