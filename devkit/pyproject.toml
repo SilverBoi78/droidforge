@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "droidforge-devkit"
+version = "0.1.0"
+description = "MCP server that lets a coding agent build, install, open and inspect Android apps on the device it runs on."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.11"
+dependencies = [
+    "mcp>=2.3,<3",   # official MCP Python SDK
+    "pillow>=10",    # shrinking screenshots
+]
+
+[project.optional-dependencies]
+test = ["pytest>=8"]
+
+[project.scripts]
+droidforge-devkit = "droidforge_devkit.cli:main"
+
+[tool.setuptools]
+packages = ["droidforge_devkit"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
