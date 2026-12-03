@@ -17,6 +17,12 @@ Settings:
   DROIDFORGE_STATE_DIR         where logs and the last ADB port are kept
                                (default: ~/.local/state/droidforge)
   DROIDFORGE_TERMUX_REPO       where droidforge is cloned in Termux, for help messages
+  DROIDFORGE_RETURN_TO_TERMUX  auto, on or off (default: auto). When on, Termux is brought back
+                               to the front after each action, so on a phone the person sees
+                               the agent again; the app stays open in Recents. auto = on for
+                               phones (screen narrower than 600 dp), off for tablets.
+  DROIDFORGE_TERMINAL_ACTIVITY the app brought back when that is on
+                               (default: com.termux/.app.TermuxActivity)
 """
 
 from __future__ import annotations
@@ -53,6 +59,8 @@ class Config:
     screenshot_max: int = 1024
     state_dir: Path = Path.home() / ".local/state/droidforge"
     termux_repo: str = ""
+    return_to_termux: str = "auto"
+    terminal_activity: str = "com.termux/.app.TermuxActivity"
     # Seconds to wait between ADB checks; tests set this to 0.
     pause: float = 1.0
 
@@ -76,6 +84,7 @@ class Config:
             shot = int(values.get("DROIDFORGE_SCREENSHOT_MAX", "1024"))
         except ValueError:
             shot = 1024
+        mode = values.get("DROIDFORGE_RETURN_TO_TERMUX", "auto").lower()
         return cls(
             adb=values.get("DROIDFORGE_ADB", "adb"),
             adb_server_port=values.get("DROIDFORGE_ADB_SERVER_PORT", "5038"),
@@ -83,6 +92,8 @@ class Config:
             screenshot_max=max(256, shot),
             state_dir=Path(state),
             termux_repo=termux_repo,
+            return_to_termux=mode if mode in ("auto", "on", "off") else "auto",
+            terminal_activity=values.get("DROIDFORGE_TERMINAL_ACTIVITY") or "com.termux/.app.TermuxActivity",
         )
 
     def adb_env(self) -> dict[str, str]:

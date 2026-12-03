@@ -17,7 +17,8 @@ def test_tools_and_a_full_loop(kit):
     async def main():
         async with Client(server) as client:
             tools = {t.name for t in (await client.list_tools()).tools}
-            assert tools == {"device_status", "build", "install", "launch", "screenshot", "logs"}
+            assert tools == {"device_status", "build", "install", "launch", "screenshot", "logs",
+                             "ui_tree", "tap", "swipe", "type_text", "key", "stop", "uninstall"}
 
             r = await client.call_tool("build", {})
             assert not r.is_error and r.content[0].text.startswith("BUILD SUCCESSFUL")
@@ -48,3 +49,29 @@ def test_errors_come_back_as_readable_tool_errors(kit, device):
             assert "Wireless debugging" in r.content[0].text
 
     _run(main)
+
+
+def test_tap_with_screenshot_is_one_trip_on_a_phone(kit, device):
+    from .conftest import PHONE, PKG
+
+    kit.build()
+    kit.install()
+    kit.launch()
+    device.screen_size = PHONE
+    device.calls.clear()
+    server = create_server(kit)
+
+    async def main():
+        async with Client(server) as client:
+            r = await client.call_tool("tap", {"text": "Calculate", "screenshot": True})
+            assert not r.is_error
+            assert [c.type for c in r.content] == ["text", "image"]
+            assert r.content[0].text.startswith('Tapped Button "Calculate" id=calc at')
+            r = await client.call_tool("tap", {"text": "Pay now"})
+            assert r.is_error and "Nothing on screen matches" in r.content[0].text
+            r = await client.call_tool("ui_tree", {})
+            assert "Calculate" in r.content[0].text
+
+    _run(main)
+    assert device.started() == [f"{PKG}/{PKG}.MainActivity", "com.termux/.app.TermuxActivity"] * 3
+    assert "tap: ERROR Nothing on screen matches" in (kit.cfg.state_dir / "devkit.log").read_text()

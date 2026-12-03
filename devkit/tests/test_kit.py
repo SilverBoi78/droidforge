@@ -75,7 +75,8 @@ def test_screenshot_is_scaled_down(kit):
     img = Image.open(io.BytesIO(data))
     assert img.size == (1024, 640)
     assert "scaled down from 2560x1600" in text
-    assert "2.500" in text
+    assert "`tap` and `swipe` take coordinates in this image" in text
+    assert (kit.cfg.state_dir / "screen-scale").read_text().strip() == "0.400000"
 
 
 def test_screenshot_warns_about_black_screen(kit, device):

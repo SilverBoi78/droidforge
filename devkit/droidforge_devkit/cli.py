@@ -2,9 +2,11 @@
 
   droidforge-devkit                 run the MCP server (this is what the agent starts)
   droidforge-devkit check           check that everything the dev kit needs works
-  droidforge-devkit status|build|install|launch|logs|screenshot
+  droidforge-devkit status|build|install|launch|logs|screenshot|ui|tap|swipe|type|key|stop|uninstall
                                     the same actions as the MCP tools, for people and
                                     agents without MCP support
+
+Coordinates (tap, swipe) are pixels in the last screenshot.
 """
 
 from __future__ import annotations
@@ -72,6 +74,21 @@ def main(argv: list[str] | None = None) -> int:
     s = sub.add_parser("screenshot", help="save a screenshot")
     s.add_argument("output", nargs="?", default="screenshot.png")
     s.add_argument("--max-size", type=int)
+    sub.add_parser("ui", help="list the app's on-screen elements")
+    t = sub.add_parser("tap", help="tap X Y, or tap --text TEXT")
+    t.add_argument("xy", nargs="*", type=float, metavar="X Y")
+    t.add_argument("--text")
+    sw = sub.add_parser("swipe", help="swipe up|down|left|right, or swipe X1 Y1 X2 Y2")
+    sw.add_argument("where", nargs="+")
+    sw.add_argument("--duration", type=int, default=300, help="milliseconds")
+    ty = sub.add_parser("type", help="type text into the focused field")
+    ty.add_argument("text")
+    k = sub.add_parser("key", help="press a key (BACK, ENTER, DEL, ...)")
+    k.add_argument("name")
+    k.add_argument("times", nargs="?", type=int, default=1)
+    sub.add_parser("stop", help="force-stop the app")
+    u = sub.add_parser("uninstall", help="uninstall the app (deletes its data)")
+    u.add_argument("--yes", action="store_true", help="don't ask")
     args = parser.parse_args(argv)
 
     if args.command in (None, "serve"):
@@ -101,6 +118,39 @@ def main(argv: list[str] | None = None) -> int:
             text, png = kit.screenshot(args.max_size)
             Path(args.output).write_bytes(png)
             print(f"{text} Saved to {args.output}")
+        elif args.command == "ui":
+            print(kit.ui_tree(pd))
+        elif args.command == "tap":
+            if args.text:
+                print(kit.tap(text=args.text, project_dir=pd))
+            elif len(args.xy) == 2:
+                print(kit.tap(args.xy[0], args.xy[1], project_dir=pd))
+            else:
+                parser.error("tap needs X Y, or --text TEXT")
+        elif args.command == "swipe":
+            if len(args.where) == 1:
+                print(kit.swipe(direction=args.where[0], duration_ms=args.duration, project_dir=pd))
+            elif len(args.where) == 4:
+                try:
+                    x1, y1, x2, y2 = (float(v) for v in args.where)
+                except ValueError:
+                    parser.error("swipe needs a direction, or four numbers")
+                print(kit.swipe(x1, y1, x2, y2, duration_ms=args.duration, project_dir=pd))
+            else:
+                parser.error("swipe needs a direction (up, down, left, right), or X1 Y1 X2 Y2")
+        elif args.command == "type":
+            print(kit.type_text(args.text, pd))
+        elif args.command == "key":
+            print(kit.key(args.name, args.times, pd))
+        elif args.command == "stop":
+            print(kit.stop(pd))
+        elif args.command == "uninstall":
+            if not args.yes:
+                answer = input("This deletes the app and its data from the device. Type yes to go on: ")
+                if answer.strip().lower() != "yes":
+                    print("Not uninstalled.")
+                    return 1
+            print(kit.uninstall(pd))
     except Exception as e:
         print(f"Error: {describe_error(e)}", file=sys.stderr)
         return 1

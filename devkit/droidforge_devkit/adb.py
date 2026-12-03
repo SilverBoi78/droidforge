@@ -160,3 +160,55 @@ class Adb:
         )
         lines = [ln.strip() for ln in r.text.splitlines() if "/" in ln]
         return lines[-1] if lines else ""
+
+    def bring_to_front(self, component: str, wait: bool = True) -> Result:
+        """Open `component` the way the launcher does. If the app is already running, this
+        brings its task to the front as it was (same screen, same state); it doesn't restart it.
+        TODO(verify-on-device): no restart and no second copy of the activity; and the same
+        for Termux (com.termux/.app.TermuxActivity)."""
+        args = ["am", "start"] + (["-W"] if wait else []) + [
+            "-a", "android.intent.action.MAIN", "-c", "android.intent.category.LAUNCHER", "-n", component,
+        ]
+        return self.shell(*args, timeout=60)
+
+    def resumed_packages(self) -> set[str]:
+        """Packages of the activities on screen right now (two in split screen).
+        Empty if Android's output couldn't be read.
+        TODO(verify-on-device): the line format on Android 11–17 (see RESUMED_RE)."""
+        r = self.raw("shell", "dumpsys activity activities | grep ResumedActivity", timeout=30)
+        return set(RESUMED_RE.findall(r.text))
+
+    def screen_info(self) -> tuple[int, int, int] | None:
+        """(width, height, dpi) of the screen as apps see it, or None.
+        Uses the "Override" values when the user changed display size/zoom."""
+        text = self.raw("shell", "wm size; wm density", timeout=20).text
+        size = re.findall(r"(Physical|Override) size:\s*(\d+)x(\d+)", text)
+        dpi = re.findall(r"(Physical|Override) density:\s*(\d+)", text)
+        if not size or not dpi:
+            return None
+        _, w, h = size[-1]
+        return int(w), int(h), int(dpi[-1][1])
+
+    def ui_dump(self) -> str:
+        """The XML of what's on screen (`uiautomator dump`).
+        TODO(verify-on-device): `--compressed` and the dump's speed on the Tab S9."""
+        r = self.raw("shell", UI_DUMP_SCRIPT, timeout=60)
+        before, _, xml = r.text.partition(UI_DUMP_MARK)
+        xml = xml.strip()
+        if "<hierarchy" in xml:
+            return xml
+        detail = before.strip()[-300:] or r.errtext.strip()[-300:] or "no output"
+        msg = f"Couldn't read the screen's elements: {detail}"
+        if "idle" in detail:
+            msg += ("\nThe screen never stops moving (an animation?), so Android can't read it. "
+                    "Use `screenshot` instead.")
+        raise DeviceError(msg)
+
+
+RESUMED_RE = re.compile(r"ResumedActivity[:=]\s*ActivityRecord\{\S+ \S+ ([\w.]+)/")
+UI_DUMP_PATH = "/data/local/tmp/droidforge-ui.xml"
+UI_DUMP_MARK = "===droidforge-ui==="
+UI_DUMP_SCRIPT = (
+    f"rm -f {UI_DUMP_PATH}; uiautomator dump --compressed {UI_DUMP_PATH} 2>&1; "
+    f"echo {UI_DUMP_MARK}; cat {UI_DUMP_PATH} 2>/dev/null; rm -f {UI_DUMP_PATH}"
+)
