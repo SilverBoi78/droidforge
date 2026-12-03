@@ -126,7 +126,7 @@ scripts/
 doctor.sh              # checks everything, explains problems in plain English
 devkit/                # Python MCP server (the "buttons"); package is droidforge_devkit
   pyproject.toml
-  droidforge_devkit/{server,kit,adb,gradle,project,config,runner,cli}.py
+  droidforge_devkit/{server,kit,adb,ui,gradle,project,config,runner,cli}.py
   tests/
 templates/
   hello-java/          # the verified project from §3.4
@@ -271,3 +271,22 @@ Termux, proot-distro (Termux team), Debian's Android tools packagers (aapt/aapt2
   - Setting `DROIDFORGE_RETURN_TO_TERMUX=auto|on|off`. `auto` turns it on for phones and off for tablets, where split screen works. It decides from the screen's smallest width (`wm size` and `wm density`): under 600 dp is a phone, which is Android's own tablet cut-off.
   - **Kept for later, if needed:** run the app on a hidden virtual display (as scrcpy's `--new-display` does), so it never covers Termux. Screenshots would use `screencap -d <display>` and taps `input -d <display>`. Not chosen now: it's complex, support varies by Android version, and the person can't see the app. Worth revisiting if bouncing between the app and Termux feels bad on phones.
   - TODO(verify-on-device): needs a phone to test.
+
+- **2026-12-03 — M4: using the app like a person (written on the laptop).**
+  - New tools: `ui_tree`, `tap`, `swipe`, `type_text`, `key`, plus `stop` and `uninstall` from §8. `uninstall` is marked destructive, and the agent is told to ask first.
+  - **Coordinates are always pixels in the last screenshot**, and `ui_tree` shows the same numbers. The scale is saved in `~/.local/state/droidforge/screen-scale`. Without a screenshot yet, it comes from `wm size` and the default screenshot size. The agent never converts coordinates itself, the most common source of missed taps.
+  - `tap(text=...)` finds an element by text, description or id: exact match first, then "contains". When several match, the only clickable one wins; otherwise it lists them. Reading the screen uses `uiautomator dump --compressed` into `/data/local/tmp`.
+  - **Safety:** before each tap, swipe, type or key, the app is brought to the front with a launcher-style intent (`-a MAIN -c LAUNCHER`). That resumes it without a restart. Then `dumpsys activity activities` checks what's resumed. If another app stays in front, the action is refused. Android's permission controller is allowed, since the app opens it itself. In split screen, Termux plus the app counts as fine. `ui_tree` hides other apps' elements. Keys are limited to a list: no power, volume or home.
+    - Known gap: in split screen, a coordinate `tap` could land on Termux's half. Checking that would need a screen dump before every tap (1–2 s each). Not worth it for now.
+  - **Phones:** the decision above is implemented as `DROIDFORGE_RETURN_TO_TERMUX=auto|on|off`. `device_status` and `check` show what was chosen. Several actions in one tool call (for example `tap(..., screenshot=true)`) share one trip to the app and back.
+  - `type_text` is ASCII only, because `adb shell input text` can't do more. Spaces are sent as `%s`, and a real `%s` is typed in pieces.
+  - Fixes from the M3 device test: `logs` after Android closed the app in the background showed SurfaceFlinger lines that mentioned the package. `launch` now saves the process id and `logs` uses it. APK sizes now show in KB, not "0.0 MB". `launch(restart=false)` now resumes the app instead of starting a second copy of its activity.
+  - Laptop tests: 75 pytest tests (new: `test_ui.py`, `test_interact.py`, one MCP-level tap+screenshot test). Mutation checks confirmed the tests catch removing the "another app in front" check and the phone return.
+  - **M4 device test checklist (Tab S9):**
+    1. `git pull` in Termux, then `bash setup.sh` (it reinstalls the dev kit because its files changed).
+    2. In Debian: `droidforge-devkit status`. Expect "… dp wide (tablet)" and "the app stays in front".
+    3. In `~/droidforge-hello`: `launch`, then `droidforge-devkit ui`. Does it list the greeting text with a position? How long does it take?
+    4. `droidforge-devkit screenshot shot.png`, then `droidforge-devkit tap --text "hello from"`. It should find "Hello from your own device!" and not error, even though the text isn't a button. Then `key BACK`: the app should close.
+    5. **Pretend to be a phone:** `echo DROIDFORGE_RETURN_TO_TERMUX=on >> ~/.config/droidforge/devkit.env` (run `mkdir -p ~/.config/droidforge` first), then `launch`. The app should flash up and Termux should come back. Then `screenshot shot.png`, which should show the app, not Termux. Remove the line afterwards.
+    6. **The M4 demo:** `cp -r /opt/droidforge/templates/hello-java ~/tip && cd ~/tip && claude`, then ask for "a tip calculator: amount field, tip % buttons (10, 15, 20), and the result. Build it, run it, and test it by typing an amount and tapping the buttons." Watch whether it uses `ui_tree`/`tap`/`type_text` and fixes its own mistakes.
+    7. Report what went wrong, in screenshots or the end of `~/.local/state/droidforge/devkit.log`.

@@ -5,6 +5,11 @@ All notable changes to droidforge are listed here.
 ## Unreleased
 
 ### Added
+- M4: dev kit tools to use the app like a person: `ui_tree` (what's on screen, with positions),
+  `tap` (by text or position), `swipe`, `type_text`, `key`, plus `stop` and `uninstall`.
+  Taps and typing only go to the project's own app.
+- On phones, Termux comes back to the front after each dev kit action; the app stays open in
+  Recents (`DROIDFORGE_RETURN_TO_TERMUX=auto|on|off`).
 - M3: the dev kit (`devkit/`), an MCP server with `device_status`, `build`, `install`, `launch`,
   `screenshot` and `logs`, also usable as a command (`droidforge-devkit`). `setup.sh` installs
   it in Debian, gives it ADB access, and registers it with Claude Code.
@@ -12,6 +17,9 @@ All notable changes to droidforge are listed here.
   in `docs/manual-steps.md`, and `bash scripts/termux-setup.sh report` for sharing results.
 
 ### Fixed
+- `logs` after Android closed the app in the background showed unrelated system lines; it now
+  shows the log of the app's process from the last launch.
+- `launch` without restart no longer opens a second copy of the app's screen.
 - The summary's `droidforge-devkit check` only works inside Debian. It now also shows the
   command to run it from Termux.
 - The end-of-setup summary printed `adb -s localhost:<port>`, which was wrong after a reboot.

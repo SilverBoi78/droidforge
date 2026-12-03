@@ -2,16 +2,16 @@
 
 **Build Android apps on your Android device, with a coding agent doing the work.**
 
-> Status: early work in progress (milestone M3). `setup.sh` works on a Galaxy Tab S9. The dev
-> kit (the agent's build and test tools) is written but hasn't been tested on a device yet.
-> See [the plan](docs/PLAN.md).
+> Status: early work in progress (milestone M4). On a Galaxy Tab S9, `setup.sh` works and Claude
+> Code builds, installs, opens and screenshots apps on its own. Tapping and typing in the app
+> (M4) are written but haven't been tested on a device yet. See [the plan](docs/PLAN.md).
 
 droidforge turns a recent ARM64 Android phone or tablet into a full app-development
 machine. A coding agent (Claude Code first; Codex, Gemini CLI, opencode and others later) can
 run the whole loop on the device:
 
 ```
-agent writes code → build APK → install → open app → screenshot + error logs → agent fixes → repeat
+agent writes code → build APK → install → open app → tap around, screenshot, read errors → agent fixes → repeat
 ```
 
 No laptop and no emulator. The device you build on is also the device you test on.
@@ -60,7 +60,12 @@ mirrors Android CLI's command names where it makes sense.
    claude
    ```
    Ask for what you want ("turn this into a tip calculator"). Claude Code uses droidforge's
-   tools to build the app, install it, open it, take screenshots and read the error logs.
+   tools to build the app, install it, open it, tap and type in it, take screenshots and read
+   the error logs.
+
+   On a phone the app covers the whole screen, so after each step droidforge switches back to
+   Termux for you; the app stays open in Recents. On a tablet, put Termux and the app side by
+   side (split screen) to watch both.
 
 After a reboot, Wireless debugging gets a new port. Reconnect with
 `bash scripts/termux-setup.sh adb` (in Termux, inside the `droidforge` folder).
@@ -72,10 +77,10 @@ After a reboot, Wireless debugging gets a new port. Reconnect with
 | `docs/PLAN.md` | Full project plan and the verified manual recipe | ✅ |
 | `docs/manual-steps.md` | Phone settings you have to change by hand | ✅ |
 | `scripts/versions.env` | Every pinned version, URL and checksum in one place | ✅ |
-| `templates/hello-java/` | Smallest app that builds on ARM | ✅ (re-test on device) |
-| `setup.sh`, `scripts/*.sh` | One-command setup, safe to re-run | ✅ written, testing on device |
+| `templates/hello-java/` | Smallest app that builds on ARM | ✅ |
+| `setup.sh`, `scripts/*.sh` | One-command setup, safe to re-run | ✅ |
 | `tests/run-shell-tests.sh` | Tests for the setup scripts; run on any computer, no device needed | ✅ |
-| `devkit/` | MCP server with the agent's build/test tools ([details](devkit/README.md)) | ✅ build, install, launch, screenshot, logs (testing on device); tap/type in M4 |
+| `devkit/` | MCP server with the agent's build/test tools ([details](devkit/README.md)) | ✅ build, install, launch, screenshot, logs; tap/type/ui_tree written, testing on device |
 | `doctor.sh` | Checks your setup and explains how to fix problems | M5 |
 
 ## Tested devices
