@@ -17,7 +17,8 @@ No laptop and no emulator. The device you build on is also the device you test o
 
 ## Who it's for
 
-- Anyone with a recent **ARM64 Android device (Android 12+)** who wants to build apps on it.
+- Anyone with a **64-bit ARM Android device running Android 11 or newer** who wants to build apps
+  on it. About 6 GB free storage; 6 GB+ RAM recommended.
 - Reference device: Samsung Galaxy Tab S9 (Snapdragon, One UI 8 / Android 16).
 - You don't need to know Android development. The agent writes the code, and droidforge
   gives it reliable tools for building and testing.
@@ -73,6 +74,17 @@ After a reboot, Wireless debugging gets a new port. Reconnect with
 | `tests/run-shell-tests.sh` | Tests for the setup scripts; run on any computer, no device needed | ✅ |
 | `devkit/` | MCP server with the agent's build/test tools | M3–M4 |
 | `doctor.sh` | Checks your setup and explains how to fix problems | M5 |
+
+## Tested devices
+
+| Device | Android | Result |
+|---|---|---|
+| Samsung Galaxy Tab S9 (Snapdragon) | 16 (One UI 8) | ✅ `setup.sh` works, including re-runs and reconnecting after a reboot |
+
+Other devices should work; see the brand notes in
+[docs/manual-steps.md](docs/manual-steps.md#other-phones-and-tablets). If you try one, run
+`bash scripts/termux-setup.sh report` in Termux and share the output (IP addresses and device
+IDs are removed), whether it worked or not.
 
 ## Security
 

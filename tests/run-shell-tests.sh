@@ -87,6 +87,9 @@ done
 PREFIX="$WORK/empty-prefix" find_debian_rootfs >/dev/null
 eq "find_debian_rootfs none" "1" "$?"
 
+eq "redact IPs and ADB IDs" \
+  "connected to x.x.x.x:37865 [guid=adb-XXXX] adb-XXXX	_adb-tls-connect._tcp" \
+  "$(redact <<<"connected to 192.168.1.20:37865 [guid=adb-R52W123ABC-AbCdEf] adb-R52W123ABC-xY12z	_adb-tls-connect._tcp")"
 eq "sdk_package_dir" "build-tools/34.0.0" "$(sdk_package_dir 'build-tools;34.0.0')"
 
 # questions (answers come from stdin)

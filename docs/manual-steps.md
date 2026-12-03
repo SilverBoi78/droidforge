@@ -101,6 +101,60 @@ reconnect for you automatically (TODO(verify-on-device): automatic port discover
 
 ---
 
+## Other phones and tablets
+
+droidforge should work on any **64-bit ARM device with Android 11 or newer**. Android 11 is
+the first version with Wireless debugging. The steps are the same everywhere, but the menus
+are in different places, and some brands add extra switches. If a menu below doesn't match,
+use the search box in Settings.
+
+> Only the Samsung Galaxy Tab S9 has been tested so far. The notes for other brands come
+> from their usual menu layouts, not from tests. If you try droidforge on another device, please
+> share `bash scripts/termux-setup.sh report` so we can fix this list.
+
+**What your device needs**
+
+- Android 11 or newer, 64-bit ARM (almost every phone and tablet from the last ~6 years).
+- About 6 GB of free storage.
+- 6 GB of RAM or more is recommended. With 4 GB, builds are slow and may fail.
+
+**Google Pixel and phones close to stock Android (Motorola, Nothing, Nokia, …)**
+- Build number: Settings → About phone → Build number.
+- Developer options: Settings → System → Developer options.
+- Termux battery: Settings → Apps → Termux → App battery usage → Unrestricted.
+
+**Samsung Galaxy**
+- These are the menus described in the steps above.
+- If installing Termux is blocked, turn off Auto Blocker (Settings → Security and privacy).
+
+**Xiaomi, Redmi, POCO (HyperOS / MIUI)**
+- Build number: Settings → About phone → tap **OS version** (or **MIUI version**) 7 times.
+- Developer options: Settings → Additional settings → Developer options.
+- Also turn on **Install via USB**. Without it, ADB can't install apps.
+- Also turn on **USB debugging (Security settings)**. Without it, the agent can't tap or type
+  on the screen. Xiaomi may ask you to sign in to a Mi account first.
+- Termux battery: Settings → Apps → Manage apps → Termux → Battery saver → **No restrictions**.
+  Also turn on **Autostart** for Termux on the same screen.
+
+**OnePlus, OPPO, realme (OxygenOS / ColorOS)**
+- Build number: Settings → About device → Version → Build number.
+- Developer options: Settings → System settings (or Additional settings) → Developer options.
+- Termux battery: App info → Battery usage → allow **background activity**.
+- If ADB can't install apps or tap, look for **Disable permission monitoring** in Developer
+  options and turn it on.
+
+**Android 11 and 12**
+- Android 11 doesn't kill long builds, so step 3 isn't needed.
+- Android 12 has no "Disable child process restrictions" switch. `setup.sh` offers to fix the
+  same problem through ADB instead.
+
+**Not supported**
+- Android 10 and older (no Wireless debugging), 32-bit devices, and x86 Chromebooks.
+- Devices with **16 KB memory pages** (some new Android 15+ devices) are untested.
+  `setup.sh` warns if yours is one.
+
+---
+
 ## Done
 
 The rest is automatic: `setup.sh` installs Debian, Java, the Android SDK and (optionally)

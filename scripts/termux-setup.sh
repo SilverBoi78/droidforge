@@ -3,7 +3,8 @@
 #
 # Normally you don't run this directly; `bash setup.sh` uses it. You can run one
 # part on its own:
-#   bash scripts/termux-setup.sh adb     # reconnect ADB (e.g. after a reboot)
+#   bash scripts/termux-setup.sh adb      # reconnect ADB (e.g. after a reboot)
+#   bash scripts/termux-setup.sh report   # info to share when asking for help
 #   bash scripts/termux-setup.sh help
 #
 # Things marked TODO(verify-on-device) have not been tested on a real device yet.
@@ -43,7 +44,8 @@ tx_check_environment() {
   sdk=$(getprop ro.build.version.sdk 2>/dev/null || true)
   release=$(getprop ro.build.version.release 2>/dev/null || true)
   if [[ $sdk =~ ^[0-9]+$ ]] && ((sdk < MIN_ANDROID_SDK_INT)); then
-    warn "Android $release is older than Android 12. droidforge hasn't been tested on it."
+    warn "Android $release is older than Android 11, which is the first version with Wireless debugging."
+    say "droidforge can't install or test apps on this device without a computer."
     ask_yes_no "Continue anyway?" n || exit 1
   else
     ok "Android ${release:-unknown}"
@@ -60,6 +62,26 @@ tx_check_environment() {
       ;;
     *) info "Couldn't tell where Termux was installed from (GitHub is recommended)." ;;
   esac
+
+  # Some new devices use 16 KB memory pages. Termux and proot are mostly tested on 4 KB pages.
+  local page
+  page=$(getconf PAGESIZE 2>/dev/null || true)
+  if [[ $page == 16384 ]]; then
+    warn "This device uses 16 KB memory pages. droidforge hasn't been tested on such devices yet."
+    say "Please share your results (bash scripts/termux-setup.sh report) so we can fix problems."
+  fi
+
+  local mem_kb
+  mem_kb=$(awk '/^MemTotal:/ { print $2 }' /proc/meminfo 2>/dev/null || true)
+  if [[ $mem_kb =~ ^[0-9]+$ ]]; then
+    # Phones sold as "6 GB" report a bit less, so warn below 5 GB.
+    if ((mem_kb < 5 * 1024 * 1024)); then
+      warn "This device has about $(((mem_kb + 524288) / 1048576)) GB of RAM. Gradle builds need a lot;"
+      say "they may be slow or fail. Close other apps while building."
+    else
+      ok "About $(((mem_kb + 524288) / 1048576)) GB of RAM"
+    fi
+  fi
 
   local free_kb
   free_kb=$(df -Pk "$HOME" 2>/dev/null | awk 'NR == 2 { print $4 }')
@@ -252,6 +274,17 @@ adb_get() { { adbs shell "$@" 2>/dev/null || true; } | tr -d '\r'; }
 tx_check_phantom_procs() {
   step "Stopping Android from killing long builds"
   local val sdk
+  sdk=$(getprop ro.build.version.sdk 2>/dev/null || echo 0)
+  [[ $sdk =~ ^[0-9]+$ ]] || sdk=0
+  if ((sdk == 30)); then
+    ok "Android 11 doesn't have this limit"
+    return 0
+  fi
+  if ((sdk == 31)); then
+    tx_phantom_android12
+    return 0
+  fi
+
   val=$(adb_get settings get global settings_enable_monitor_phantom_procs)
   if [[ $val == false ]]; then
     ok "Child process restrictions are off"
@@ -269,18 +302,30 @@ tx_check_phantom_procs() {
     return 0
   fi
 
-  sdk=$(getprop ro.build.version.sdk 2>/dev/null || echo 0)
-  if ((sdk <= 31)); then
-    # Android 12 (API 31) doesn't have the setting; it uses a device_config value instead.
-    warn "On Android 12 the fix is different. Run these two commands in Termux:"
-    say "  adb -s $ADB_SERIAL shell device_config set_sync_disabled_for_tests persistent"
-    say "  adb -s $ADB_SERIAL shell device_config put activity_manager max_phantom_processes 2147483647"
-    return 0
-  fi
   if ask_yes_no "The setting isn't applied yet. Apply the same fix through ADB now?" y; then
     adbs shell settings put global settings_enable_monitor_phantom_procs false >/dev/null 2>&1 || true
     val=$(adb_get settings get global settings_enable_monitor_phantom_procs)
     if [[ $val == false ]]; then ok "Child process restrictions are off"; return 0; fi
+  fi
+  warn "Not fixed. Long builds may get killed. You can run setup.sh again later to retry."
+}
+
+# Android 12 (API 31) has no switch and no setting; the limit is a device_config value.
+# TODO(verify-on-device): untested, no Android 12 device available yet.
+tx_phantom_android12() {
+  local val
+  val=$(adb_get device_config get activity_manager max_phantom_processes)
+  if [[ $val == 2147483647 ]]; then
+    ok "The process limit is already raised"
+    return 0
+  fi
+  say "Android 12 stops apps that start more than 32 background processes. Gradle builds do"
+  say "that, so builds can die halfway. Android 12 has no switch for this, but ADB can raise the limit."
+  if ask_yes_no "Raise the limit through ADB now?" y; then
+    adbs shell device_config set_sync_disabled_for_tests persistent >/dev/null 2>&1 || true
+    adbs shell device_config put activity_manager max_phantom_processes 2147483647 >/dev/null 2>&1 || true
+    val=$(adb_get device_config get activity_manager max_phantom_processes)
+    if [[ $val == 2147483647 ]]; then ok "Limit raised"; return 0; fi
   fi
   warn "Not fixed. Long builds may get killed. You can run setup.sh again later to retry."
 }
@@ -338,12 +383,49 @@ tx_copy_into_debian() {
   cp -r "$DF_ROOT/templates" "$dest/"
 }
 
+# A short report to share when something doesn't work: device, versions, end of the
+# logs. IP addresses and device IDs are removed. Also saved to ~/droidforge-report.txt.
+tx_report() {
+  local out="$HOME/droidforge-report.txt" rootfs=""
+  rootfs=$(find_debian_rootfs) || rootfs=""
+  {
+    echo "droidforge report, $(date '+%Y-%m-%d %H:%M')"
+    echo "droidforge: $(git -C "$DF_ROOT" log -1 --format='%h (%cs)' 2>/dev/null || echo unknown)"
+    echo "device:     $(getprop ro.product.manufacturer 2>/dev/null) $(getprop ro.product.model 2>/dev/null)"
+    echo "android:    $(getprop ro.build.version.release 2>/dev/null) (API $(getprop ro.build.version.sdk 2>/dev/null))"
+    echo "cpu:        $(uname -m), page size $(getconf PAGESIZE 2>/dev/null || echo '?')"
+    echo "ram:        $(awk '/^MemTotal:/ { printf "%.1f GB", $2 / 1048576 }' /proc/meminfo 2>/dev/null)"
+    echo "free space: $(df -Ph "$HOME" 2>/dev/null | awk 'NR == 2 { print $4 }')"
+    echo "termux:     ${TERMUX_VERSION:-?} (${TERMUX_APK_RELEASE:-unknown source})"
+    if [[ -n $rootfs ]]; then
+      echo "debian:     $(cat "$rootfs/etc/debian_version")"
+    else
+      echo "debian:     not installed"
+    fi
+    echo "adb:        $({ adb version 2>/dev/null || echo missing; } | head -n1)"
+    echo "adb now:    $({ adb devices 2>/dev/null || true; } | awk 'NR > 1 && NF { printf "%s(%s) ", $1, $2 }')"
+    echo
+    echo "--- Termux log (last 60 lines) ---"
+    tail -n 60 "$DROIDFORGE_LOG" 2>/dev/null || echo "(no log yet)"
+    if [[ -n $rootfs ]]; then
+      echo
+      echo "--- Debian log (last 40 lines) ---"
+      tail -n 40 "$rootfs/root/.local/state/droidforge/setup.log" 2>/dev/null || echo "(no log yet)"
+    fi
+  } | redact >"$out"
+  cat "$out"
+  printf '\n'
+  ok "Saved to $out"
+  say "Copy it into a GitHub issue or a message. Local IP addresses and device IDs were removed."
+}
+
 tx_main() {
   set -euo pipefail
   case "${1:-help}" in
     adb) tx_setup_adb ;;
+    report) tx_report ;;
     help | -h | --help)
-      sed -n '2,8p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+      sed -n '2,9p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
       ;;
     *)
       echo "Unknown option: $1  (try: bash scripts/termux-setup.sh help)" >&2

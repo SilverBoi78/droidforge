@@ -205,5 +205,13 @@ mdns_ports() {
       n = split($i, a, ":"); if (!seen[a[n]]++) print a[n]; break } }'
 }
 
+# redact  — filter for text people share: hides local IP addresses and the device's
+# ADB ID (adb-<serial>-<random>), keeps ports and everything else.
+redact() {
+  sed -E \
+    -e 's/([0-9]{1,3}\.){3}[0-9]{1,3}/x.x.x.x/g' \
+    -e 's/adb-[A-Za-z]*[0-9][A-Za-z0-9]*-[A-Za-z0-9]+/adb-XXXX/g'
+}
+
 # sdk_package_dir "platforms;android-34"  → platforms/android-34
 sdk_package_dir() { printf '%s\n' "${1//;//}"; }
