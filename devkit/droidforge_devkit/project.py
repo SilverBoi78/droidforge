@@ -29,8 +29,9 @@ def find_project(start: Path) -> Path:
             return folder
     raise ProjectError(
         f"No Android project found in {start} or the folders above it "
-        "(looking for gradlew and settings.gradle). Pass project_dir, or start the agent "
-        "inside the project folder."
+        "(looking for gradlew and settings.gradle). Pass project_dir, start the agent "
+        "inside the project folder, or start a new app with `new_project` "
+        "(command line: droidforge-devkit new NAME)."
     )
 
 

@@ -24,7 +24,7 @@ from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
 
-from . import gradle, ui
+from . import gradle, newproject, ui
 from .adb import Adb, DeviceError
 from .config import Config
 from .project import AppInfo, ProjectError, app_info, check_apk_in_project, find_project, human_size, newest_apk
@@ -203,6 +203,12 @@ class DevKit:
         return app_info(project, self.run, self.cfg.aapt)
 
     # -- actions --------------------------------------------------------------
+    def new_project(self, name: str, package: str | None = None, folder: str | None = None) -> str:
+        """Start a new app from droidforge's template. Afterwards the other actions work on it."""
+        created = newproject.create(self.cfg.templates_dir, name, self.cwd, self.run, package, folder)
+        self.cwd = created.path
+        return created.summary()
+
     def device_status(self) -> str:
         serial = self.adb.ensure_connected()
         r = self.adb.raw(

@@ -18,7 +18,7 @@ def test_tools_and_a_full_loop(kit):
         async with Client(server) as client:
             tools = {t.name for t in (await client.list_tools()).tools}
             assert tools == {"device_status", "build", "install", "launch", "screenshot", "logs",
-                             "ui_tree", "tap", "swipe", "type_text", "key", "stop", "uninstall"}
+                             "ui_tree", "tap", "swipe", "type_text", "key", "stop", "uninstall", "new_project"}
 
             r = await client.call_tool("build", {})
             assert not r.is_error and r.content[0].text.startswith("BUILD SUCCESSFUL")

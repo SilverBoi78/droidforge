@@ -2,6 +2,7 @@
 
   droidforge-devkit                 run the MCP server (this is what the agent starts)
   droidforge-devkit check           check that everything the dev kit needs works
+  droidforge-devkit new NAME        start a new app (in a new folder named after it)
   droidforge-devkit status|build|install|launch|logs|screenshot|ui|tap|swipe|type|key|stop|uninstall
                                     the same actions as the MCP tools, for people and
                                     agents without MCP support
@@ -60,6 +61,10 @@ def main(argv: list[str] | None = None) -> int:
     sub = parser.add_subparsers(dest="command")
     sub.add_parser("serve", help="run the MCP server on stdin/stdout (default)")
     sub.add_parser("check", help="check adb, the device connection, aapt and the SDK")
+    n = sub.add_parser("new", help="start a new app from droidforge's template")
+    n.add_argument("name", nargs="+", help="the app's name, e.g. tip-calculator or \"Tip Calculator\"")
+    n.add_argument("--package", help="app id, e.g. com.yourname.tipcalculator (default: from the name)")
+    n.add_argument("--folder", help="where to create it (default: a new folder named after the app)")
     sub.add_parser("status", help="device status")
     b = sub.add_parser("build", help="build the app")
     b.add_argument("task", nargs="?", default="assembleDebug")
@@ -102,6 +107,10 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.command == "check":
             return _check(kit)
+        if args.command == "new":
+            print(kit.new_project(" ".join(args.name), args.package, args.folder))
+            print(f"\nNext:\n  cd {kit.cwd} && claude\nThen describe the app you want.")
+            return 0
         if args.command == "status":
             print(kit.device_status())
         elif args.command == "build":

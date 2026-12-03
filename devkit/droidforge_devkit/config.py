@@ -23,6 +23,8 @@ Settings:
                                phones (screen narrower than 600 dp), off for tablets.
   DROIDFORGE_TERMINAL_ACTIVITY the app brought back when that is on
                                (default: com.termux/.app.TermuxActivity)
+  DROIDFORGE_TEMPLATES         app templates for `new` (default: /opt/droidforge/templates,
+                               copied there by setup.sh)
 """
 
 from __future__ import annotations
@@ -61,6 +63,7 @@ class Config:
     termux_repo: str = ""
     return_to_termux: str = "auto"
     terminal_activity: str = "com.termux/.app.TermuxActivity"
+    templates_dir: Path = Path("/opt/droidforge/templates")
     # Seconds to wait between ADB checks; tests set this to 0.
     pause: float = 1.0
 
@@ -94,6 +97,7 @@ class Config:
             termux_repo=termux_repo,
             return_to_termux=mode if mode in ("auto", "on", "off") else "auto",
             terminal_activity=values.get("DROIDFORGE_TERMINAL_ACTIVITY") or "com.termux/.app.TermuxActivity",
+            templates_dir=Path(values.get("DROIDFORGE_TEMPLATES") or "/opt/droidforge/templates"),
         )
 
     def adb_env(self) -> dict[str, str]:

@@ -18,6 +18,9 @@ Tools for building and testing an Android app on the Android device you are runn
 (there is no emulator: the device is the test device). They work on the Gradle project in
 the current folder.
 
+No project yet? `new_project` starts one from droidforge's template (known to build here),
+with its own app id. Read its AGENTS.md: it lists the limits of this on-device setup.
+
 Loop: build → install → launch → screenshot and/or logs → fix the code → repeat.
 - `build` returns only the errors (file:line), not the whole Gradle log.
 - `launch` tells you if the app crashed on start-up and includes the crash.
@@ -79,6 +82,25 @@ def create_server(kit: DevKit | None = None) -> MCPServer:
 
         text, png = call(action, both)
         return [text, Image(data=png, format="png")]
+
+    @server.tool(annotations=ToolAnnotations(read_only_hint=False, destructive_hint=False,
+                                             idempotent_hint=False, open_world_hint=False),
+                 structured_output=False)
+    def new_project(
+        name: Annotated[str, Field(description="The app's name, e.g. 'Tip Calculator' or tip-calculator.")],
+        package: Annotated[
+            str | None, Field(description="App id, e.g. com.example.tipcalculator. Default: made from the name.")
+        ] = None,
+        folder: Annotated[
+            str | None,
+            Field(description="Where to create it. Default: the current folder if it's empty, "
+                  "otherwise a new folder named after the app inside it."),
+        ] = None,
+    ) -> str:
+        """Start a new Android app from droidforge's template: a one-screen Java app that is known to
+        build on this device, with its own name and app id, plus AGENTS.md describing this setup's
+        limits. The other tools then work on the new project."""
+        return call("new_project", kit.new_project, name=name, package=package, folder=folder)
 
     @server.tool(annotations=READ_ONLY, structured_output=False)
     def device_status() -> str:
