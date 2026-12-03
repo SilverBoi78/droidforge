@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# Fake `adb` for tests/run-shell-tests.sh. Its behaviour comes from files in $FAKE_ADB_DIR:
+#   devices      lines "SERIAL<TAB>STATE" printed by `adb devices`
+#   mdns         lines printed by `adb mdns services`
+#   connectable  ports (one per line) where `adb connect localhost:PORT` works
+#   pair_code    the 6-digit code `adb pair` accepts (it writes the address to paired_with)
+d="${FAKE_ADB_DIR:?FAKE_ADB_DIR not set}"
+touch "$d/devices"
+case "${1:-}" in
+  start-server) ;;
+  devices) echo "List of devices attached"; cat "$d/devices"; echo ;;
+  mdns) echo "List of discovered mdns services"; [[ -f $d/mdns ]] && cat "$d/mdns" ;;
+  connect)
+    if grep -qx "${2##*:}" "$d/connectable" 2>/dev/null; then
+      printf '%s\tdevice\n' "$2" >>"$d/devices"; echo "connected to $2"
+    else
+      echo "failed to connect to '$2': Connection refused"
+    fi ;;
+  disconnect)
+    grep -v "^$2	" "$d/devices" >"$d/devices.tmp"; mv "$d/devices.tmp" "$d/devices"
+    echo "disconnected $2" ;;
+  pair)
+    if [[ ${3:-} == "$(cat "$d/pair_code" 2>/dev/null)" ]]; then
+      echo "$2" >"$d/paired_with"; echo "Successfully paired to $2 [guid=adb-FAKE]"
+    else
+      echo "Failed: Wrong password or connection was dropped."; exit 1
+    fi ;;
+  -s) shift 2; exec "$0" "$@" ;;
+  *) echo "fake adb: unsupported command: $*" >&2; exit 1 ;;
+esac
