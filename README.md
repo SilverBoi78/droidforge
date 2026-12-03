@@ -56,12 +56,17 @@ mirrors Android CLI's command names where it makes sense.
 3. When it's finished:
    ```sh
    proot-distro login debian
-   cp -r /opt/droidforge/templates/hello-java ~/my-app && cd ~/my-app
-   claude
+   droidforge-devkit new tip-calculator
+   cd ~/tip-calculator && claude
    ```
-   Ask for what you want ("turn this into a tip calculator"). Claude Code uses droidforge's
-   tools to build the app, install it, open it, tap and type in it, take screenshots and read
-   the error logs.
+   Then describe the app you want ("a tip calculator: I type the bill and pick 10, 15 or 20%").
+   Claude Code uses droidforge's tools to build the app, install it, open it, tap and type in
+   it, take screenshots and read the error logs, and fixes what goes wrong.
+
+   `droidforge-devkit new` starts each app from a small template that's known to build on the
+   device, with its own name and app id, so apps don't replace each other. It also writes notes
+   for the agent (`AGENTS.md`) about what this setup can and can't do. You can also start
+   `claude` in an empty folder and say "make me an app that…": it creates the project itself.
 
    On a phone the app covers the whole screen, so after each step droidforge switches back to
    Termux for you; the app stays open in Recents. On a tablet, put Termux and the app side by

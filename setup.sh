@@ -109,7 +109,7 @@ print_summary() {
   say ""
   say "Next steps:"
   say "  1. Open Debian:       proot-distro login debian"
-  say "  2. Start a project:   cp -r /opt/droidforge/templates/hello-java ~/my-app && cd ~/my-app"
+  say "  2. Start a new app:   droidforge-devkit new my-app && cd ~/my-app"
   if claude_in_debian >/dev/null; then
     say "  3. Start the agent:   claude"
     say "     Then ask for what you want, e.g. \"turn this into a tip calculator and run it\"."

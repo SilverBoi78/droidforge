@@ -18,6 +18,7 @@ An [MCP](https://modelcontextprotocol.io) server that gives a coding agent simpl
 | `key` | Press BACK, ENTER, DEL (backspace), TAB, arrows and a few more. No power or volume keys. |
 | `stop` | Force-stop the app. |
 | `uninstall` | Uninstall the app. This deletes its data, so the agent is told to ask first. |
+| `new_project` | Start a new app from droidforge's template, with its own name and app id (see below). |
 
 Every tool works on the Gradle project in the current folder (or the nearest folder above it with
 `gradlew`). Actions only touch **that project's own app**; there is no "run any adb command" tool.
@@ -33,6 +34,27 @@ app opens those itself. `ui_tree` hides other apps' elements.
 
 `tap`, `swipe`, `type_text` and `key` take `screenshot=true` to act and look in one step.
 If an input makes the app crash, the reply says so and includes the crash.
+
+## New apps
+
+`droidforge-devkit new NAME` (or the `new_project` tool) copies `templates/hello-java`, the
+smallest app known to build on the device, and makes it a new app:
+
+- its own **app id** (`com.example.tipcalculator`, or `--package com.you.tips`) and Java package
+  folder, so apps don't replace each other on the device;
+- the **name** shown on the home screen ("Tip Calculator");
+- **`AGENTS.md`** for the coding agent: how to build and test here, and this setup's limits
+  (SDK 34 only, keep the Gradle plugin and wrapper versions, no x86-only aapt2). `CLAUDE.md`
+  points Claude Code to it;
+- a `.gitignore` and a git repository with the starting point saved, if git has your name and
+  email.
+
+Where: an empty current folder becomes the project; otherwise a new folder named after the app
+is made inside the current one (`--folder` to choose). It refuses to write into a folder that
+isn't empty, or into another project.
+
+The template only decides the starting point (Java, classic XML layouts, no libraries). The
+agent can change anything, including switching to Kotlin, if you ask.
 
 ## Phones and tablets
 
@@ -57,6 +79,7 @@ need to do anything here by hand.
 The same actions work without MCP, for people and for agents without MCP support:
 
 ```sh
+droidforge-devkit new tip-calculator   # start a new app in ~/tip-calculator (run from ~)
 droidforge-devkit check        # is everything working? (adb, device, aapt, SDK)
 droidforge-devkit status
 droidforge-devkit build        # or: build clean

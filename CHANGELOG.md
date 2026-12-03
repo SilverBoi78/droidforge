@@ -8,6 +8,8 @@ All notable changes to droidforge are listed here.
 - M4: dev kit tools to use the app like a person: `ui_tree` (what's on screen, with positions),
   `tap` (by text or position), `swipe`, `type_text`, `key`, plus `stop` and `uninstall`.
   Taps and typing only go to the project's own app.
+- `droidforge-devkit new NAME` and the `new_project` tool: start a new app with its own name
+  and app id, notes for the agent (`AGENTS.md`/`CLAUDE.md`) and a git repository.
 - On phones, Termux comes back to the front after each dev kit action; the app stays open in
   Recents (`DROIDFORGE_RETURN_TO_TERMUX=auto|on|off`).
 - M3: the dev kit (`devkit/`), an MCP server with `device_status`, `build`, `install`, `launch`,
