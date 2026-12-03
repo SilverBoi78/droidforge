@@ -262,4 +262,12 @@ Termux, proot-distro (Termux team), Debian's Android tools packagers (aapt/aapt2
   - `setup.sh` re-run: the dev kit installed, Claude Code registration succeeded, and the sample app step was skipped ("worked before").
   - `droidforge-devkit check` in Debian: Debian's adb 1.0.41 on its own server (port 5038), using the key copied from Termux, connected as `localhost:<port>`. No second pairing was needed. aapt and the SDK were found. **The two-worlds approach works**, so the fallback (step 6) isn't needed.
   - Small fix: the user first ran `droidforge-devkit check` in Termux and got "command not found". The summary now also shows the Termux form: `proot-distro login debian -- /root/.local/bin/droidforge-devkit check`.
-  - Still to report: steps 2–5 (build/install/launch/screenshot/logs, the same through Claude, reconnect after reboot, split-screen UX).
+  - Steps 2–5 later the same day: "All works great". That covers the dev kit by hand, the full loop through Claude Code, and reconnecting after a reboot. **M3 is verified on the Tab S9.**
+  - UX: on a tablet, split screen (Termux and the app side by side) helps. **Phones are the open question.** The screen is too small for split screen, so the app covers Termux on every `launch`. A proposal for M4 is in the next entry.
+
+- **2026-12-03 — Proposal (not decided yet): phones, where the app covers Termux.**
+  - The agent only needs the app in front while it acts on it (launch, screenshot, and in M4 tap/type). The person only needs it in front when they want to look.
+  - Proposal: after an action, the dev kit brings Termux back with `am start -n com.termux/.app.TermuxActivity`. ADB's shell may start activities, so Android's background-start limits don't apply. The app keeps running behind Termux. The agent's reply says "the app is open; switch to it with Recents to look".
+  - Setting `DROIDFORGE_RETURN_TO_TERMUX=auto|on|off`. `auto` turns it on for phones and off for tablets, where split screen works. It decides from the screen's smallest width (`wm size` and `wm density`): under 600 dp is a phone, which is Android's own tablet cut-off.
+  - Considered for later: running the app on a hidden virtual display (as scrcpy's `--new-display` does) so it never covers Termux. Not chosen now: it's complex, support varies by Android version, and the person can't see the app.
+  - TODO(verify-on-device): needs a phone to test.
