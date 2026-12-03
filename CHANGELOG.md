@@ -12,6 +12,8 @@ All notable changes to droidforge are listed here.
   in `docs/manual-steps.md`, and `bash scripts/termux-setup.sh report` for sharing results.
 
 ### Fixed
+- The summary's `droidforge-devkit check` only works inside Debian. It now also shows the
+  command to run it from Termux.
 - The end-of-setup summary printed `adb -s localhost:<port>`, which was wrong after a reboot.
 
 ### Added (earlier)

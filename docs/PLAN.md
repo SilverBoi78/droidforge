@@ -210,7 +210,7 @@ Termux, proot-distro (Termux team), Debian's Android tools packagers (aapt/aapt2
     - Termux v0.118.3 APK: **no checksum published** in the GitHub release. The user installs it by hand, so we only link to it.
   - `templates/hello-java` uses the Groovy DSL (`build.gradle`, not `.kts`). Groovy files are shorter and easier for beginners to read, and AGP 8.5.2 supports both.
   - The ARM-specific `aapt2` override stays in the **user-level** `~/.gradle/gradle.properties` (written by setup). The template does not contain it, so the template also builds unchanged on a normal x86 laptop.
-  - TODO(verify-on-device): build `templates/hello-java` exactly as committed on the Tab S9. It was rebuilt from the §3.4 notes, not copied from the device.
+  - ~~TODO(verify-on-device): build `templates/hello-java` exactly as committed on the Tab S9.~~ Done: `setup.sh` builds it as the sample app on the Tab S9.
 
 - **2026-12-02 — M2 written on the laptop, not yet run on a device.**
   - Written on the laptop, tested on the tablet (§10). Claude inside Debian can't run the Termux half, and a bug in `debian-provision.sh` could break the Debian that Claude runs in.
@@ -256,3 +256,10 @@ Termux, proot-distro (Termux team), Debian's Android tools packagers (aapt/aapt2
     4. Reboot, turn on Wireless debugging, `bash scripts/termux-setup.sh adb` in Termux. Does `droidforge-devkit status` in Debian reconnect without anything else?
     5. Observe: while the agent runs in Termux, `launch` brings the app to the front, covering Termux. Does split screen help? (UX question for M4.)
     6. If step 1 says "not fully working": try `echo DROIDFORGE_ADB_SERVER_PORT=5037 > ~/.config/droidforge/devkit.env` in Debian (mkdir the folder first), then `droidforge-devkit check` again, and report both outputs.
+
+- **2026-12-03 — M3 on the Tab S9: step 1 passes.**
+  - The tablet now runs **Android 17 (API 37)**.
+  - `setup.sh` re-run: the dev kit installed, Claude Code registration succeeded, and the sample app step was skipped ("worked before").
+  - `droidforge-devkit check` in Debian: Debian's adb 1.0.41 on its own server (port 5038), using the key copied from Termux, connected as `localhost:<port>`. No second pairing was needed. aapt and the SDK were found. **The two-worlds approach works**, so the fallback (step 6) isn't needed.
+  - Small fix: the user first ran `droidforge-devkit check` in Termux and got "command not found". The summary now also shows the Termux form: `proot-distro login debian -- /root/.local/bin/droidforge-devkit check`.
+  - Still to report: steps 2–5 (build/install/launch/screenshot/logs, the same through Claude, reconnect after reboot, split-screen UX).

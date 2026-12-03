@@ -234,8 +234,8 @@ deb_install_devkit() {
 }
 
 # Can the dev kit reach the device from inside Debian? Not fatal: builds still work without it.
-# TODO(verify-on-device): Debian's adb (own server on port $DEVKIT_ADB_SERVER_PORT, with the
-# keys copied from Termux) connecting to the device next to Termux's adb.
+# Debian's adb (own server on port $DEVKIT_ADB_SERVER_PORT, keys copied from Termux) connecting
+# next to Termux's adb: verified on the Tab S9 (Android 17), 2026-12-03.
 deb_check_devkit() {
   step "Checking that the dev kit can reach this device"
   local out

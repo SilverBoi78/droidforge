@@ -69,8 +69,8 @@ Debian's own `adb` with:
 After a reboot, the user turns Wireless debugging on and runs `termux-setup.sh adb` in Termux.
 The agent can't do that part; the dev kit's error messages tell it exactly what to ask for.
 
-TODO(verify-on-device): this setup hasn't been tested on a device yet. If `droidforge-devkit check`
-can't reach the device, these settings in `~/.config/droidforge/devkit.env` (inside Debian)
+This works on the Galaxy Tab S9 (Android 17). If `droidforge-devkit check` can't reach the
+device on another one, these settings in `~/.config/droidforge/devkit.env` (inside Debian)
 switch to other approaches without reinstalling:
 
 ```sh

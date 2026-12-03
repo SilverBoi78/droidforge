@@ -82,7 +82,7 @@ After a reboot, Wireless debugging gets a new port. Reconnect with
 
 | Device | Android | Result |
 |---|---|---|
-| Samsung Galaxy Tab S9 (Snapdragon) | 16 (One UI 8) | ✅ `setup.sh` works, including re-runs and reconnecting after a reboot |
+| Samsung Galaxy Tab S9 (Snapdragon) | 17 (API 37) | ✅ `setup.sh` works, including re-runs and reconnecting after a reboot. The dev kit reaches the device from Debian. |
 
 Other devices should work; see the brand notes in
 [docs/manual-steps.md](docs/manual-steps.md#other-phones-and-tablets). If you try one, run

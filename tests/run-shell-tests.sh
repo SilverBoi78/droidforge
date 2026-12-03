@@ -215,6 +215,8 @@ if [[ -f $REPO/setup.sh ]]; then
   check "summary has no port" not grep -q '37865' <<<"$summary"
   check "summary has reconnect command" grep -qF "bash $REPO/scripts/termux-setup.sh adb" <<<"$summary"
   check "summary mentions claude" grep -q 'Start the agent' <<<"$summary"
+  check "summary has a check command for Termux" \
+    grep -qF 'proot-distro login debian -- /root/.local/bin/droidforge-devkit check' <<<"$summary"
 fi
 
 # --- 6. Shell and dev kit agree ------------------------------------------------

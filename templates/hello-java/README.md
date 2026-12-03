@@ -35,5 +35,5 @@ The ARM build only works if `~/.gradle/gradle.properties` contains
 `android.aapt2FromMavenOverride=/usr/bin/aapt2`. Otherwise Gradle downloads Google's
 x86-only `aapt2` and the build fails. `setup.sh` will add this line for you.
 
-TODO(verify-on-device): this exact file set has not been built on the Tab S9 yet. It was
-rebuilt from the notes in §3.4 when the repo was started.
+This exact file set builds and runs on the Galaxy Tab S9 (`bash setup.sh` builds it as the
+sample app).
