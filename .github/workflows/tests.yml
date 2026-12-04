@@ -11,7 +11,7 @@ jobs:
   shell:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Setup script tests
         run: bash tests/run-shell-tests.sh
       - name: ShellCheck
@@ -23,8 +23,8 @@ jobs:
       run:
         working-directory: devkit
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.13"
       - name: Install
