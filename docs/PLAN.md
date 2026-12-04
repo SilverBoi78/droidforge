@@ -348,3 +348,12 @@ Termux, proot-distro (Termux team), Debian's Android tools packagers (aapt/aapt2
     - It hung at the Claude Code step. It ran `claude mcp get` under `timeout`, which takes the terminal away from `claude`, so `claude` probably stopped and waited for it. The doctor now reads `~/.claude.json` (`mcpServers.droidforge`, the place `claude mcp add --scope user` writes to; checked on the laptop with a throwaway home) and doesn't run `claude` at all.
   - After the fix (`git pull`, `setup.sh`, `doctor.sh`), the user reported "Doctor ran clean, no problems". **`doctor.sh` is verified on the Tab S9.** Not tried yet: the doctor with Wireless debugging off (M5 checklist step 3).
 
+
+- **2026-12-03 — The repo is public** (the user: "make it public"). https://github.com/SilverBoi78/droidforge
+  - Private vulnerability reporting is on, for `SECURITY.md`. Checked without logging in: the README images load, and every relative link in the docs points to an existing file. "New issue" and "Report a vulnerability" ask visitors to log in, as expected.
+  - **M5 is done.** Still open from earlier milestones:
+    - phone mode on a real phone;
+    - `RESUMED_RE` on Android 17;
+    - the doctor with Wireless debugging off;
+    - the split-screen idea.
+  - Next ideas from §9 "Later": a Kotlin + Compose template, newer SDKs, and devices other than the Tab S9.
