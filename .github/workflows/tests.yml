@@ -31,3 +31,17 @@ jobs:
         run: pip install -e '.[test]'
       - name: Dev kit tests
         run: python -m pytest -q
+
+  tools:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - name: Install
+        run: pip install pytest
+      - name: Tool tests (offline)
+        run: python -m pytest -q tools/tests
+      - name: ShellCheck
+        run: shellcheck -x tools/sdk-probe.sh

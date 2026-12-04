@@ -5,6 +5,8 @@ All notable changes to droidforge are listed here.
 ## Unreleased
 
 ### Added
+- `tools/sdk-probe.sh`: an experiment that tries the newest Android SDK, build tools, Kotlin and
+  Compose with each ARM aapt2 on the device (M6, step 1).
 - M5: `doctor.sh` checks the whole setup (device, ADB, phone settings, Debian, SDK, Gradle
   settings, dev kit, Claude Code) without changing anything, and says how to fix each problem.
 - `docs/troubleshooting.md` and `docs/other-agents.md` (Codex, Gemini CLI, opencode).

@@ -244,7 +244,7 @@ Stack B is the target. AGP 9 is a bigger change (new DSL, built-in Kotlin) and n
 
 ### 13.4 Steps
 
-**Step 1: experiments on the Tab S9 (decides everything else).**
+**Step 1: experiments on the Tab S9 (decides everything else).** Written 2026-12-03 as `tools/sdk-probe.sh` (Termux), which runs `tools/sdk_probe.py` (Debian).
 - Write `tools/sdk-probe.sh`, to run inside Debian.
 - It installs `platforms;android-36`, `platforms;android-37` and `build-tools;36.0.0` with sdkmanager. If Google shows a new license, the user answers it; droidforge never accepts it for them.
 - For each aapt2 candidate (1, then 2), it builds two small throwaway projects in `/tmp`: hello-java, and a minimal Kotlin + Compose app. It tries Stack A and Stack B.
@@ -465,3 +465,21 @@ Possible dev kit support: a `build_release` tool and a guide to creating and bac
   - Next ideas from §9 "Later": a Kotlin + Compose template, newer SDKs, and devices other than the Tab S9.
 
 - **2026-12-03 — Next: M6 (newer SDK) and M7 (Kotlin + Compose).** The user wants both. The plan is §13. It starts with an experiment script on the Tab S9 to find out which ARM aapt2 can build for API 36/37 (Debian's Android 14 build, or Termux's 16.0.0.4).
+
+- **2026-12-03 — M6 step 1: the SDK probe is written** (`bash tools/sdk-probe.sh` in Termux). The user asked for "the latest version of everything", and for a way to keep up with new versions.
+  - `tools/latest_versions.py` looks up the newest stable versions from official sources: Google's Maven (AGP, Compose BOM, activity-compose), Google's SDK repository (platforms, build-tools), Gradle's version service, and Maven Central (Kotlin). Standard library only.
+    - Google now publishes minor API levels (`platforms;android-37.0`, `37.1`, `37.2`). The probe uses major 37, which is what Play checks, and lets AGP fetch the exact package it wants. The license is already accepted. If Google asks for a new one, the probe stops and says to run `sdkmanager --licenses`.
+    - For the API 36 fallback, it picks the newest Compose BOM and activity-compose whose AARs say `minCompileSdk` ≤ 36 (read from `aar-metadata.properties`).
+  - Versions found on 2026-12-03:
+    - newest: API 37 (37.2), AGP 9.5.3, Gradle 9.9.3, Kotlin 2.5.0, Compose BOM 2026.12.00, activity-compose 1.13.0, build-tools 37.0.0;
+    - fallback: API 36, AGP 8.13.2, Gradle 8.14.8, Compose BOM 2026.06.01.
+  - What the probe does, for each aapt2 (Debian's `/usr/bin/aapt2`; Termux's `/data/data/com.termux/files/usr/bin/aapt2`), each stack and each app (Java, Compose):
+    - builds a throwaway project in `~/droidforge-probe`;
+    - installs and opens it with the dev kit;
+    - checks that `ui_tree` sees the text and that `tap --text` works, which also tests Compose with the dev kit;
+    - uninstalls it again.
+    - The aapt2 is passed with `-P` on the command line (it beats `~/.gradle/gradle.properties`), so nothing in the setup changes.
+  - Current proot-distro (Python rewrite) binds `$PREFIX`, `/system`, `/apex` and the linker config into normal guests by default (`session_command.py`), so Termux's aapt2 should be callable from Debian as it is.
+  - Laptop: 10 offline tests (fake web, generated projects), and a dry run that looks up live versions and writes the projects. Builds can only happen on the device (no Android SDK on the laptop).
+  - **Keeping up with new versions (planned):** a weekly GitHub Actions job, `tools/check_versions.py`, compares `versions.env` with `latest_versions.py` and opens or updates an issue listing what's newer. It won't upgrade by itself: every bump needs the probe on a device first, because aapt2 compatibility can break. Do this once M6 has moved the pins; until then it would only report what we already know.
+
