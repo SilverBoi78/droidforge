@@ -180,7 +180,9 @@ Termux source/version · arch · Wi-Fi + Wireless debugging reachable · ADB con
 3. **M3:** solve the "two worlds" ADB question (§4), then dev kit `device_status`, `build`, `install`, `launch`, `screenshot`, `logs`.
 4. **M4:** `ui_tree`, `tap`/`type`. End-to-end demo: user says "make me a tip calculator" and the agent builds, installs, checks and fixes it on its own.
 5. **M5:** `doctor.sh`, README polish with screenshots, troubleshooting doc, make the repo public.
-6. **Later:** Kotlin + Jetpack Compose template; newer SDKs (35/36) with a newer ARM aapt2; web-app template; Flutter; an AVF path for devices that support Android's Linux Terminal (Pixels, Galaxy Tab S11, Exynos Galaxys), which needs no proot.
+6. **M6:** newer Android SDK (36, ideally 37), with an ARM aapt2 that can handle it. See §13.
+7. **M7:** Kotlin + Jetpack Compose template (`droidforge-devkit new NAME --compose`). See §13.
+8. **Later:** release builds for Google Play (signed AAB); web-app template; Flutter; an AVF path for devices that support Android's Linux Terminal (Pixels, Galaxy Tab S11, Exynos Galaxys), which needs no proot.
 
 ## 10. Development workflow (laptop ↔ tablet)
 
@@ -200,7 +202,111 @@ Termux, proot-distro (Termux team), Debian's Android tools packagers (aapt/aapt2
 3. Do **M1** only, in small commits with clear messages, then stop and summarize. The user is new to Android development: explain decisions in plain language.
 4. Keep this file in the repo as `docs/PLAN.md` and update it as decisions are made or things get verified.
 
-## 13. Decision log
+## 13. Plan: newer SDK (M6) and Kotlin + Compose (M7)
+
+The user asked for both (2026-12-03). Facts below were checked on 2026-12-03 against Debian, Termux and Google's docs. Version numbers marked *candidate* are to be confirmed by the experiments in step 1.
+
+### 13.1 Why
+
+- **Google Play:** since 31 Aug 2026, new apps and updates must target **API 36** or higher. Existing apps must target 35+ to stay visible to new users. SDK 34 can't be published there. (developer.android.com/google/play/requirements/target-sdk)
+- **Libraries:** current AndroidX and Compose need newer SDKs. Compose 1.12+ requires compileSdk 37 and AGP 9. (developer.android.com/develop/ui/compose/compiler)
+- **Kotlin + Compose** is Google's recommended way to write apps today. It's what agents have seen most, and it needs less code per screen.
+
+### 13.2 The blocker: aapt2
+
+Gradle needs aapt2 to package resources. Google's own aapt2 is x86-only. Today droidforge uses Debian's ARM build, which is from **Android 14** sources (`1:14~beta1`).
+- That's still the newest in every Debian suite: trixie, forky and sid. Debian's tracker shows upstream 17.0.0_r2 as "not yet packaged".
+- Two things are unknown: whether this aapt2 can link against android-36/37's `android.jar`, and whether it understands the options newer AGP versions pass to it.
+
+Candidates, cheapest first:
+1. **Debian's aapt2 as it is.** It may just work with a newer `android.jar` (step 1 tests this).
+2. **Termux's aapt2.** termux-packages has `aapt` with an `aapt2` subpackage, version 16.0.0.4, built from `termux/android-build-tools`. The user installs it with `pkg install aapt2`, and Debian calls it through a small wrapper script.
+   - Unknown: does a Termux (Bionic) program run inside proot Debian? It needs Android's `/system/bin/linker64` and Termux's libraries to be visible.
+3. **Build aapt2 inside Debian** from the same `termux/android-build-tools` sources (CMake, against glibc). It's under our control, but compiling it on the device takes a long time and needs build dependencies.
+4. **A prebuilt aapt2 from droidforge's own GitHub Releases**, built by GitHub Actions on arm64 runners from public sources, with checksums in `versions.env`. Easiest for users. But it makes droidforge a binary source, which goes against the "official sources only" rule. Last resort, and only with the build fully scripted and reproducible.
+
+Also keep an eye on Debian. If it packages Android 15+ tools, candidate 1 simply gets better.
+
+### 13.3 Target stacks
+
+| | Stack A (safer) | Stack B (newest; preferred if it works) |
+|---|---|---|
+| compileSdk / targetSdk | 36 | 37 |
+| AGP | 8.13.x (min for API 36 is 8.9.1) | 9.5.x (min for API 37 is 9.1.1) |
+| Gradle | 8.13 | 9.6.0 |
+| JDK | 21 (Debian's, as now) | 21 (AGP 9.5 needs 17+) |
+| Build-tools | 36.0.0 | 36.0.0+ |
+| Kotlin | KGP plugin, *candidate* 2.4.x | built into AGP 9 |
+| Compose | ≤ 1.11.x (*candidate* BOM; 1.12 needs 37) | newest BOM (*candidate* 2026.11.01) |
+| Play | meets today's rule (36) | also meets the likely next one (37) |
+
+Stack B is the target. AGP 9 is a bigger change (new DSL, built-in Kotlin) and needs more from aapt2, so Stack A is the fallback. minSdk stays 26.
+
+### 13.4 Steps
+
+**Step 1: experiments on the Tab S9 (decides everything else).**
+- Write `tools/sdk-probe.sh`, to run inside Debian.
+- It installs `platforms;android-36`, `platforms;android-37` and `build-tools;36.0.0` with sdkmanager. If Google shows a new license, the user answers it; droidforge never accepts it for them.
+- For each aapt2 candidate (1, then 2), it builds two small throwaway projects in `/tmp`: hello-java, and a minimal Kotlin + Compose app. It tries Stack A and Stack B.
+- It prints a table: works / fails (first error line), build time, peak memory.
+- Nothing in the user's setup changes: per-project `gradle.properties` overrides, with nothing written to `~/.gradle`.
+- If both candidates fail, try candidate 3 next.
+- Laptop part: the script itself, plus a dry run with fakes, like the shell tests.
+
+**Step 2: M6, the SDK upgrade** (using the winning aapt2 and stack).
+- `versions.env`:
+  - new pins, with checksums for any new download;
+  - `SDK_PACKAGES` keeps 34 next to the new SDK, so existing projects still build.
+- `setup.sh`:
+  - installs the new SDK packages;
+  - if it's candidate 2, installs Termux's `aapt2` and a Debian wrapper (for example `/usr/local/bin/droidforge-aapt2`);
+  - points `android.aapt2FromMavenOverride` at the new aapt2, keeping a backup.
+  - One aapt2 for all projects is the goal. Step 1 must show that the new aapt2 also builds SDK 34 projects. If it doesn't, use per-project overrides, and AGENTS.md changes accordingly.
+- `templates/hello-java`:
+  - new compileSdk, targetSdk and AGP;
+  - a new Gradle wrapper, whose jar is checked against Gradle's published SHA-256.
+- `newproject.py` AGENTS.md: the limits now name the new versions.
+- Older projects (made on 34) keep building. `docs/troubleshooting.md` explains how to ask the agent to move one to the new SDK.
+- `doctor.sh`: checks the new SDK packages and the aapt2 that's in use.
+- Tests, both shell and pytest, kept in sync with `versions.env` (§3 of the shell tests already checks template against pins).
+- On the device:
+  - `setup.sh` re-run on the Tab S9 (upgrade path);
+  - build the sample app;
+  - make a new app;
+  - make sure an existing app (the tip calculator) still builds.
+
+**Step 3: M7, the Kotlin + Compose template.**
+- `templates/compose-kotlin`: one `MainActivity` with a Compose screen, Material 3, light/dark theme, and the Compose BOM pinned in `versions.env`.
+- `semantics { testTagsAsResourceId = true }` at the root. Without it, Compose `testTag`s don't show up as ids in `uiautomator dump`, and `ui_tree` / `tap(text=...)` lose the `id=` option.
+  - Check on the device what `ui_tree` sees in a Compose app (texts, content descriptions, clickable flags).
+- `droidforge-devkit new NAME --compose` (and `template` in the `new_project` tool).
+  - `newproject.py` already handles `.kt`/`.kts`. It also has to handle the `src/main/kotlin` or `src/main/java` package folder and `build.gradle.kts`.
+- AGENTS.md for Compose projects:
+  - the same SDK limits;
+  - tips for testing with droidforge (testTags, waiting for animations).
+- Measure the first and later build times and the memory used. If needed:
+  - raise `org.gradle.jvmargs`;
+  - set `kotlin.daemon.jvmargs`;
+  - or run Kotlin in-process (`kotlin.compiler.execution.strategy=in-process`) to save RAM.
+- Default template: still Java for now, until Compose has been verified on the device. Then decide with the user whether `new` defaults to Compose (`--java` for the old one).
+- The dev kit already parses Kotlin compiler errors (`e: file://...kt:line:col`), so no change is needed there.
+- On the device: the M4-style demo again, a tip calculator in Compose built and tested by the agent.
+
+**Step 4 (later, M8): release builds for Google Play.** Targeting 36+ is necessary but not enough to publish. Play also needs:
+- a signed release **AAB** (`bundleRelease`);
+- an upload key kept safe and never committed;
+- a Play Console account.
+
+Possible dev kit support: a `build_release` tool and a guide to creating and backing up the key.
+
+### 13.5 Risks
+
+- No aapt2 candidate works with API 36/37. Then the order is: candidate 3, then 4, or stay on 34 for the Java template and do M7 on 34 with an older Compose (*candidate* ≤ 1.7.x).
+- AGP 9 behaves differently under proot or with an override aapt2. Then use Stack A.
+- Builds get too slow or run out of memory on 6–8 GB devices. Measure in step 1, and tune memory settings in step 3.
+- Termux's aapt2 is updated by `pkg upgrade` behind our back. Pin it and check it in the doctor, or prefer candidate 3.
+
+## 14. Decision log
 
 - **2026-12-02 — M1 done.**
   - Name **droidforge**, license **MIT**, private GitHub repo.
@@ -357,3 +463,5 @@ Termux, proot-distro (Termux team), Debian's Android tools packagers (aapt/aapt2
     - the doctor with Wireless debugging off;
     - the split-screen idea.
   - Next ideas from §9 "Later": a Kotlin + Compose template, newer SDKs, and devices other than the Tab S9.
+
+- **2026-12-03 — Next: M6 (newer SDK) and M7 (Kotlin + Compose).** The user wants both. The plan is §13. It starts with an experiment script on the Tab S9 to find out which ARM aapt2 can build for API 36/37 (Debian's Android 14 build, or Termux's 16.0.0.4).
