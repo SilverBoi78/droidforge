@@ -164,8 +164,8 @@ class Adb:
     def bring_to_front(self, component: str, wait: bool = True) -> Result:
         """Open `component` the way the launcher does. If the app is already running, this
         brings its task to the front as it was (same screen, same state); it doesn't restart it.
-        TODO(verify-on-device): no restart and no second copy of the activity; and the same
-        for Termux (com.termux/.app.TermuxActivity)."""
+        Works for the app on the Tab S9 (Android 17).
+        TODO(verify-on-device): the same for Termux (com.termux/.app.TermuxActivity), phone mode."""
         args = ["am", "start"] + (["-W"] if wait else []) + [
             "-a", "android.intent.action.MAIN", "-c", "android.intent.category.LAUNCHER", "-n", component,
         ]
@@ -174,7 +174,8 @@ class Adb:
     def resumed_packages(self) -> set[str]:
         """Packages of the activities on screen right now (two in split screen).
         Empty if Android's output couldn't be read.
-        TODO(verify-on-device): the line format on Android 11–17 (see RESUMED_RE)."""
+        TODO(verify-on-device): the line format on Android 11–17 (see RESUMED_RE). If it doesn't
+        match, this is empty and the "another app in front" check is skipped without a word."""
         r = self.raw("shell", "dumpsys activity activities | grep ResumedActivity", timeout=30)
         return set(RESUMED_RE.findall(r.text))
 

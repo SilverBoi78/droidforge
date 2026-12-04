@@ -5,7 +5,7 @@ All notable changes to droidforge are listed here.
 ## Unreleased
 
 ### Added
-- M4: dev kit tools to use the app like a person: `ui_tree` (what's on screen, with positions),
+- M4 (verified on the Tab S9): dev kit tools to use the app like a person: `ui_tree` (what's on screen, with positions),
   `tap` (by text or position), `swipe`, `type_text`, `key`, plus `stop` and `uninstall`.
   Taps and typing only go to the project's own app.
 - `droidforge-devkit new NAME` and the `new_project` tool: start a new app with its own name

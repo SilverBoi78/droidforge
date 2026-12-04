@@ -303,5 +303,10 @@ Termux, proot-distro (Termux team), Debian's Android tools packagers (aapt/aapt2
 - **2026-12-03 — M4 demo on the Tab S9: works.** The user: "Worked amazing. Got the app running, it was switching between the app and the terminal taking screenshots, and commited everything."
   - A project made by `droidforge-devkit new` builds on the device, and Claude Code ran the full loop on it: build, install, launch, screenshots, and its own git commits.
   - Bringing the app to the front for screenshots works on Android 17.
-  - Still to confirm, from `~/.local/state/droidforge/devkit.log`: whether the agent used `ui_tree`/`tap`/`type_text`, and why Termux came back after actions on a tablet. In `auto` mode that only happens when the dev kit thinks it's a phone. Possible causes: the user switched back by hand, the setting was `on`, or the phone/tablet detection is wrong.
-  - Checklist steps 2–5 haven't been reported separately yet.
+  - **Tapping and typing work.** The user: "It did tap and type. And it was testing different scenarios. He typed the longest number, small numbers, different scenarios". The agent tested edge cases on its own (very long and very small amounts) and restarted the app between scenarios.
+  - The switching between the app and Termux was the agent closing and reopening the app between test cases, not the phone mode. Auto-detection on the tablet is fine.
+  - **M4 is verified on the Tab S9.**
+  - Still open:
+    - Phone mode (`DROIDFORGE_RETURN_TO_TERMUX=on`, checklist step 5) hasn't been tried.
+    - `RESUMED_RE` isn't confirmed on Android 17. If the format doesn't match, `resumed_packages()` is empty and the "another app in front" check is skipped without a word. Check with `adb shell "dumpsys activity activities | grep ResumedActivity"`.
+    - Typing `%` isn't tested (only numbers were typed).

@@ -2,10 +2,9 @@
 
 **Build Android apps on your Android device, with a coding agent doing the work.**
 
-> Status: early work in progress (milestone M4). On a Galaxy Tab S9, `setup.sh` works, and Claude
-> Code builds, installs, opens and screenshots a new app made with `droidforge-devkit new`, all on
-> its own. Tapping and typing in the app are still being checked on the device. See
-> [the plan](docs/PLAN.md).
+> Status: early work in progress (M4 done, M5 next). On a Galaxy Tab S9, `setup.sh` works, and
+> Claude Code builds a new app, installs it, opens it, taps and types through test cases and
+> fixes what it finds, all on its own. Phones haven't been tried yet. See [the plan](docs/PLAN.md).
 
 droidforge turns a recent ARM64 Android phone or tablet into a full app-development
 machine. A coding agent (Claude Code first; Codex, Gemini CLI, opencode and others later) can
@@ -86,14 +85,14 @@ After a reboot, Wireless debugging gets a new port. Reconnect with
 | `templates/hello-java/` | Smallest app that builds on ARM | ✅ |
 | `setup.sh`, `scripts/*.sh` | One-command setup, safe to re-run | ✅ |
 | `tests/run-shell-tests.sh` | Tests for the setup scripts; run on any computer, no device needed | ✅ |
-| `devkit/` | MCP server with the agent's build/test tools ([details](devkit/README.md)) | ✅ build, install, launch, screenshot, logs; tap/type/ui_tree written, testing on device |
+| `devkit/` | MCP server with the agent's build/test tools ([details](devkit/README.md)) | ✅ |
 | `doctor.sh` | Checks your setup and explains how to fix problems | M5 |
 
 ## Tested devices
 
 | Device | Android | Result |
 |---|---|---|
-| Samsung Galaxy Tab S9 (Snapdragon) | 17 (API 37) | ✅ `setup.sh` works, including re-runs and reconnecting after a reboot. The dev kit reaches the device from Debian. |
+| Samsung Galaxy Tab S9 (Snapdragon) | 17 (API 37) | ✅ `setup.sh` works, including re-runs and reconnecting after a reboot. Claude Code built and tested a tip calculator on its own. |
 
 Other devices should work; see the brand notes in
 [docs/manual-steps.md](docs/manual-steps.md#other-phones-and-tablets). If you try one, run
