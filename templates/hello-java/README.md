@@ -1,20 +1,24 @@
 # hello-java template
 
 The smallest Android app that builds on an ARM Android device: one screen that says hello.
-
-It copies the project that was built by hand on a Galaxy Tab S9 (see `docs/PLAN.md` §3.4).
-Each choice keeps the build small and keeps it working on ARM:
+`droidforge-devkit new` copies it for every new app.
 
 | Choice | Why |
 |---|---|
-| Java only, no Kotlin | Fewer downloads and a faster build. Kotlin comes in a later template. |
+| Java only, no Kotlin | Fewer downloads and a faster build. A Kotlin + Compose template is planned. |
 | No AndroidX libraries | No extra dependencies. The theme is the built-in `Theme.Material.Light`. |
-| `compileSdk`/`targetSdk` 34 | The ARM `aapt2` from Debian is built from Android 14 (API 34) sources. |
-| Android Gradle Plugin 8.5.2, Gradle 8.7 | The versions that were verified on the device. |
+| `compileSdk` 37.2, `targetSdk` 37 | The newest Android (17). 37.2 is a "minor" SDK level, written as `release(37) { minorApiLevel = 2 }`. |
+| Android Gradle Plugin 9.5.3, Gradle 9.9.3 | The newest versions, verified on a Galaxy Tab S9 with `tools/sdk-probe.sh`. |
+| No `buildToolsVersion` | AGP uses its default (36.0.0), which `setup.sh` installs. |
+| `fitsSystemWindows` on the root layout | Apps that target Android 15+ are drawn behind the status and navigation bars. |
 | `minSdk` 26 | Runs on Android 8.0 and newer. |
 
-The Gradle wrapper (`gradlew`) pins Gradle 8.7. It checks the download against Gradle's
+All versions come from [scripts/versions.env](../../scripts/versions.env); the shell tests
+check that this template agrees with it.
+
+The Gradle wrapper (`gradlew`) pins Gradle 9.9.3. It checks the download against Gradle's
 published SHA-256 (`distributionSha256Sum` in `gradle/wrapper/gradle-wrapper.properties`).
+The wrapper files were made by Gradle 9.9.3's own `gradle wrapper` task.
 
 ## Build and run (inside Debian, after setup)
 
@@ -32,8 +36,6 @@ adb shell am start -n com.example.hello/.MainActivity
 ```
 
 The ARM build only works if `~/.gradle/gradle.properties` contains
-`android.aapt2FromMavenOverride=/usr/bin/aapt2`. Otherwise Gradle downloads Google's
-x86-only `aapt2` and the build fails. `setup.sh` will add this line for you.
-
-This exact file set builds and runs on the Galaxy Tab S9 (`bash setup.sh` builds it as the
-sample app).
+`android.aapt2FromMavenOverride=/data/data/com.termux/files/usr/bin/aapt2` (Termux's ARM
+aapt2). Otherwise Gradle downloads Google's x86-only `aapt2` and the build fails. `setup.sh`
+adds this line for you.

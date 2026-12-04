@@ -16,7 +16,7 @@ once, inside Debian, as shown below.
 > inside Debian on ARM is up to that agent. If you try one, please share how it went.
 
 Projects made with `droidforge-devkit new` include `AGENTS.md`: notes for the agent about how
-to build and test, and what this setup can't do (only SDK 34, keep the Gradle versions). Most
+to build and test, and what this setup can't do (keep the installed SDK and Gradle versions). Most
 agents read it on their own. Make sure yours does, or builds tend to break when the agent
 "upgrades" versions that aren't installed here.
 

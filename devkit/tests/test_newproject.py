@@ -37,11 +37,11 @@ def test_new_project_gets_its_own_name_and_id(home):
     activity = java / "com/example/tipcalculator/MainActivity.java"
     assert activity.read_text().startswith("package com.example.tipcalculator;")
     assert not (java / "com/example/hello").exists()
-    gradle = (root / "app/build.gradle").read_text()
-    assert "namespace 'com.example.tipcalculator'" in gradle
-    assert 'applicationId "com.example.tipcalculator"' in gradle
+    gradle = (root / "app/build.gradle.kts").read_text()
+    assert 'namespace = "com.example.tipcalculator"' in gradle
+    assert 'applicationId = "com.example.tipcalculator"' in gradle
     assert package_from_gradle(root) == "com.example.tipcalculator"
-    assert 'rootProject.name = "tip-calculator"' in (root / "settings.gradle").read_text()
+    assert 'rootProject.name = "tip-calculator"' in (root / "settings.gradle.kts").read_text()
     strings = ET.parse(root / "app/src/main/res/values/strings.xml").getroot()
     assert strings.find("string[@name='app_name']").text == "Tip Calculator"
 
@@ -49,7 +49,7 @@ def test_new_project_gets_its_own_name_and_id(home):
     assert (root / "gradle/wrapper/gradle-wrapper.jar").read_bytes() == (
         TEMPLATES / "hello-java/gradle/wrapper/gradle-wrapper.jar").read_bytes()
     agents = (root / "AGENTS.md").read_text()
-    assert "com.example.tipcalculator" in agents and "compileSdk 34" in agents
+    assert "com.example.tipcalculator" in agents and "minorApiLevel = 2" in agents
     assert (root / "CLAUDE.md").read_text().strip() == "@AGENTS.md"
     assert "TODO" not in (root / "README.md").read_text()  # the template's own README isn't copied
     assert "build/" in (root / ".gitignore").read_text()

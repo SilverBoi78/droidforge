@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# droidforge SDK probe: which ARM aapt2 can build apps for the newest Android SDK?
-# Run it in Termux, inside the droidforge folder:
+# droidforge SDK probe: do the newest Android SDK, Gradle, Kotlin and Compose work here?
+# Run it in Termux, inside the droidforge folder, before raising scripts/versions.env:
 #
-#   bash tools/sdk-probe.sh            # everything (30–90 minutes the first time)
+#   bash tools/sdk-probe.sh            # newest versions + droidforge's pins (can take an hour)
 #   bash tools/sdk-probe.sh --help     # options, e.g. --stacks latest --apps compose
 #
 # It builds small throwaway apps inside Debian and opens them on this device. It changes
@@ -19,7 +19,7 @@ probe_main() {
     sed -n '2,9p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
     echo
     echo "Options (passed to tools/sdk_probe.py inside Debian):"
-    echo "  --stacks latest,agp8,current   --aapt2 debian,termux   --apps java,compose"
+    echo "  --stacks latest,current,agp8   --aapt2 termux,debian   --apps java,compose"
     echo "  --no-device (only build)   --timeout MINUTES   --dry-run"
     return 0
   fi
@@ -28,16 +28,16 @@ probe_main() {
 
   part "droidforge SDK probe"
   say "Builds small test apps with the newest Android SDK, build tools, Kotlin and Compose,"
-  say "using Debian's aapt2 and (if installed) Termux's, then opens them on this device."
-  say "Downloads 1–2 GB and takes 30–90 minutes the first time. Your setup isn't changed."
+  say "and with droidforge's current versions, then opens them on this device."
+  say "New versions download 1–2 GB and can take an hour. Your setup isn't changed."
 
-  step "Termux's aapt2 (the second option to test)"
+  step "Termux's aapt2 (the ARM aapt2 builds use)"
   if have aapt2; then
     ok "Installed: $(aapt2 version 2>&1 | head -n1)"
-  elif ask_yes_no "Install Termux's aapt2 package so it can be tested too?" y; then
-    pkg install -y aapt2 || warn "Installing aapt2 failed; only Debian's aapt2 will be tested."
+  elif ask_yes_no "Termux's aapt2 isn't installed. Install it now (setup.sh does too)?" y; then
+    pkg install -y aapt2 || die "Installing aapt2 failed." "Check your internet connection and try again."
   else
-    info "Skipped; only Debian's aapt2 will be tested."
+    die "The probe needs Termux's aapt2." "Run: pkg install aapt2"
   fi
 
   step "ADB (to open the test apps)"
@@ -52,8 +52,9 @@ probe_main() {
 
   local dir="$DEBIAN_ROOTFS/$PROBE_DIR_IN_DEBIAN"
   rm -rf "$dir"
-  mkdir -p "$dir/tools" "$dir/templates/hello-java/gradle/wrapper" || die "Couldn't write into Debian."
+  mkdir -p "$dir/tools" "$dir/scripts" "$dir/templates/hello-java/gradle/wrapper" || die "Couldn't write into Debian."
   cp "$DF_TOOLS/latest_versions.py" "$DF_TOOLS/sdk_probe.py" "$dir/tools/"
+  cp "$DF_ROOT/scripts/versions.env" "$dir/scripts/"
   cp "$DF_ROOT/templates/hello-java/gradlew" "$dir/templates/hello-java/"
   cp "$DF_ROOT/templates/hello-java/gradle/wrapper/gradle-wrapper.jar" "$dir/templates/hello-java/gradle/wrapper/"
 

@@ -105,7 +105,7 @@ try_sample_app() {
 
 print_summary() {
   part "All done"
-  say "Set up: Termux + ADB, Debian, Java, aapt2 (ARM), Android SDK, Gradle settings, dev kit."
+  say "Set up: Termux + ADB, Debian, Java, aapt2 (ARM, from Termux), Android SDK, Gradle settings, dev kit."
   say ""
   say "Next steps:"
   say "  1. Open Debian:       proot-distro login debian"

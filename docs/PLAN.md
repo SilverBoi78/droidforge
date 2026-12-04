@@ -180,7 +180,7 @@ Termux source/version · arch · Wi-Fi + Wireless debugging reachable · ADB con
 3. **M3:** solve the "two worlds" ADB question (§4), then dev kit `device_status`, `build`, `install`, `launch`, `screenshot`, `logs`.
 4. **M4:** `ui_tree`, `tap`/`type`. End-to-end demo: user says "make me a tip calculator" and the agent builds, installs, checks and fixes it on its own.
 5. **M5:** `doctor.sh`, README polish with screenshots, troubleshooting doc, make the repo public.
-6. **M6:** newer Android SDK (36, ideally 37), with an ARM aapt2 that can handle it. See §13.
+6. **M6:** newer Android SDK (36, ideally 37), with an ARM aapt2 that can handle it. See §13. Step 1 ✅ (probe on the Tab S9); step 2 written, to verify on the device.
 7. **M7:** Kotlin + Jetpack Compose template (`droidforge-devkit new NAME --compose`). See §13.
 8. **Later:** release builds for Google Play (signed AAB); web-app template; Flutter; an AVF path for devices that support Android's Linux Terminal (Pixels, Galaxy Tab S11, Exynos Galaxys), which needs no proot.
 
@@ -499,3 +499,27 @@ Possible dev kit support: a `build_release` tool and a guide to creating and bac
     - Compose built in 37 s (~1.9 GB peak); it opens, `ui_tree` sees the text, and `tap --text` works.
     - Termux's aapt2 (Android 16 sources) reads android-37.2's `android.jar`. The report reached Downloads by itself.
   - **Step 1 is done. Decision: M6 uses Termux's aapt2 and the newest stack (Stack B).** Debian's aapt2 stays installed, because the dev kit uses Debian's `aapt dump badging` to read APKs. Step 2 should check that it can still read API 37 APKs; launching worked in the probe either way.
+
+- **2026-12-03 — M6 step 2 written (to verify on the Tab S9).**
+  - **Pins** (`versions.env`): `platforms;android-37.2` and `build-tools;36.0.0`; COMPILE_SDK 37 + COMPILE_SDK_MINOR 2, TARGET_SDK 37; AGP 9.5.3; Gradle 9.9.3. The distribution and wrapper-jar SHA-256 come from services.gradle.org, and the wrapper files were made by Gradle 9.9.3's own `wrapper` task.
+  - **Build-tools 36.0.0** is AGP 9.5.3's default (`ToolsRevisionUtils` in `builder-9.5.3.jar`), and the probe built with it. The template doesn't set `buildToolsVersion`; setup installs 36.0.0 up front. A future AGP bump must re-check its default.
+  - **aapt2:**
+    - `aapt2` is now a Termux package. Debian calls it directly at `AAPT2_PATH=/data/data/com.termux/files/usr/bin/aapt2`, with no wrapper (the probe showed none is needed).
+    - Setup switches the old `/usr/bin/aapt2` override without asking, keeping a backup. It asks before changing any other value.
+    - The doctor flags the old value. Debian's `aapt` stays for `aapt dump badging`; if that can't read a new APK, the dev kit falls back to `build.gradle(.kts)`.
+  - **Changed from §13.4: SDK 34 isn't installed next to the new SDK.**
+    - Existing setups already have it, and new setups have no SDK 34 projects.
+    - If an old project comes to a new setup, AGP downloads the missing platform by itself, since the license is already accepted. The probe relied on exactly that for android-36/37.0 and build-tools 36.0.0.
+  - **Template:** Kotlin script build files, the same shape the probe built. `android.useAndroidX=true` as in the probe; `nonTransitiveRClass` dropped (it's the default). The root layout has `fitsSystemWindows` because of edge-to-edge (targetSdk 35+).
+  - **AGENTS.md for new projects:**
+    - Names the new versions.
+    - AGP 9's built-in Kotlin: no `kotlin.android` plugin; the compose plugin is enough.
+    - Edge-to-edge.
+    - Android 16+ ignoring orientation locks on tablets.
+    - Shell tests check that it agrees with `versions.env`.
+  - **The probe's `current` stack** reads `versions.env`. When Kotlin/Compose pins are added (M7), it builds a Compose app with them too. Default aapt2 is now `termux`.
+  - **To verify on the Tab S9:**
+    - re-run `bash setup.sh` (aapt2 switch, SDK 37.2 install, sample build);
+    - `droidforge-devkit new` + build/install/launch;
+    - an existing SDK 34 app still builds;
+    - whether `aapt dump badging` (Debian, Android 14) reads an API 37 APK. If it doesn't, the package name still comes from the Gradle file, but `launch` loses the activity name.

@@ -75,14 +75,20 @@ On devices with 4–6 GB of RAM, close other apps while building. Gradle needs a
 ### An error mentioning `aapt2` ("Daemon startup failed", "Syntax error", "not found")
 
 Gradle is using Google's own aapt2, which only runs on x86 computers. droidforge tells Gradle
-to use Debian's ARM build instead, in `~/.gradle/gradle.properties` (inside Debian):
+to use Termux's ARM build instead (the `aapt2` package in Termux), in
+`~/.gradle/gradle.properties` (inside Debian):
 
 ```properties
-android.aapt2FromMavenOverride=/usr/bin/aapt2
+android.aapt2FromMavenOverride=/data/data/com.termux/files/usr/bin/aapt2
 ```
 
 `bash doctor.sh` checks this, and `bash setup.sh` sets it. Also make sure the project's own
 `gradle.properties` doesn't set a different `android.aapt2FromMavenOverride`.
+
+Setups from before December 2026 used Debian's aapt2 (`/usr/bin/aapt2`). It comes from
+Android 14 and can't read SDK 36 or newer: builds fail with *"RES_TABLE_TYPE_TYPE entry offsets
+overlap actual entry data"* and *"failed to load include path …/android.jar"*. Run
+`bash setup.sh` again in Termux; it installs Termux's aapt2 and switches Gradle to it.
 
 The warning *"The option setting 'android.aapt2FromMavenOverride' is experimental"* is
 expected. You can ignore it.
@@ -92,15 +98,26 @@ expected. You can ignore it.
 Newer SDK command-line tools call a Google program that only runs on x86. droidforge pins a
 version that works on ARM. Run `bash setup.sh`, which offers to replace the newer version.
 
-### Errors after the project moved to SDK 35 or newer
+### "Failed to find target" / "requires libraries … to compile against version 37.1 or later"
 
-For example "Failed to find target with hash string 'android-35'", or a resource-linking error
-from aapt2. The project asks for an Android SDK that droidforge doesn't support yet. droidforge installs SDK 34, because
-Debian's ARM aapt2 comes from Android 14 (= SDK 34). In `app/build.gradle`, use
-`compileSdk 34`, `targetSdk 34` and `buildToolsVersion "34.0.0"`. Projects made with
-`droidforge-devkit new` tell the coding agent this in `AGENTS.md`.
+The project asks for an Android SDK version that isn't installed. droidforge installs
+**Android 37.2** (Android 17) with build-tools 36.0.0, and new projects use it:
 
-The same goes for upgrading the Android Gradle Plugin past 8.5.2: newer versions want a newer SDK.
+```kotlin
+compileSdk {
+    version = release(37) {
+        minorApiLevel = 2
+    }
+}
+```
+
+and `targetSdk = 37` (in `app/build.gradle.kts`). Newer libraries, such as Compose 1.13, need
+37.1 or later, so plain `compileSdk = 37` isn't enough for them.
+
+Apps made before December 2026 use SDK 34 with Android Gradle Plugin 8.5.2. They keep building
+as they are. To move one to the new versions, ask the coding agent to update it to match a new
+project from `droidforge-devkit new` (Android Gradle Plugin 9.5.3, Gradle 9.9.3, the
+`compileSdk` above).
 
 ### "Could not resolve …" / "Could not GET …"
 

@@ -49,7 +49,7 @@ INSTALL_HINTS = {
     "INSTALL_FAILED_UPDATE_INCOMPATIBLE": "An app with the same package name but a different signature is "
     "installed. It has to be uninstalled first; ask the user before doing that (it deletes the app's data).",
     "INSTALL_FAILED_VERSION_DOWNGRADE": "The installed app has a higher versionCode. Raise versionCode in "
-    "app/build.gradle, or ask the user to uninstall the old app.",
+    "app/build.gradle.kts (or app/build.gradle), or ask the user to uninstall the old app.",
     "INSTALL_FAILED_OLDER_SDK": "The app's minSdk is higher than this device's Android version. Lower minSdk.",
     "INSTALL_FAILED_USER_RESTRICTED": "The device blocked installing over ADB. On Xiaomi/Redmi/POCO the user must "
     "turn on Developer options → 'Install via USB'.",

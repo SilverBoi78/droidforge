@@ -44,7 +44,8 @@ smallest app known to build on the device, and makes it a new app:
   folder, so apps don't replace each other on the device;
 - the **name** shown on the home screen ("Tip Calculator");
 - **`AGENTS.md`** for the coding agent: how to build and test here, and this setup's limits
-  (SDK 34 only, keep the Gradle plugin and wrapper versions, no x86-only aapt2). `CLAUDE.md`
+  (keep the installed SDK and the Gradle plugin and wrapper versions, no x86-only aapt2,
+  edge-to-edge layouts). `CLAUDE.md`
   points Claude Code to it;
 - a `.gitignore` and a git repository with the starting point saved, if git has your name and
   email.

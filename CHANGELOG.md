@@ -4,6 +4,21 @@ All notable changes to droidforge are listed here.
 
 ## Unreleased
 
+### Changed
+- M6: new apps use the newest versions: Android SDK 37.2 (Android 17, `targetSdk` 37),
+  Android Gradle Plugin 9.5.3 and Gradle 9.9.3. The template's build files are now Kotlin
+  script (`build.gradle.kts`), and its layout keeps clear of the system bars (apps targeting
+  Android 15+ are drawn edge to edge).
+- Builds use **Termux's aapt2** (`pkg install aapt2`, Android 16 sources). Debian's aapt2
+  (Android 14) can't read SDK 36 or newer. Running `bash setup.sh` again installs it and
+  switches Gradle over, keeping a backup of `~/.gradle/gradle.properties`. Apps made earlier
+  (SDK 34, AGP 8.5.2) keep building with it.
+- `setup.sh` sets an outdated sample app aside (`~/droidforge-hello.old-DATE`) and builds the
+  new template.
+- The doctor checks Termux's aapt2 and the new SDK, and points out the old aapt2 setting.
+- `tools/sdk-probe.sh` now compares the newest versions with droidforge's pins
+  (`scripts/versions.env`), using Termux's aapt2.
+
 ### Added
 - `tools/sdk-probe.sh`: an experiment that tries the newest Android SDK, build tools, Kotlin and
   Compose with each ARM aapt2 on the device (M6, step 1).

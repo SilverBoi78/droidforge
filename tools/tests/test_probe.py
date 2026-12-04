@@ -177,3 +177,22 @@ def test_report_marks_results():
     assert "✓ debian  latest   compose  built in 2m05s, peak ~900 MB; opens; ui_tree sees the text" in text
     assert "✗ termux  agp8     java     FAILED" in text
     assert "aapt2: not found" in text
+
+
+def test_pinned_stack_comes_from_versions_env():
+    env = probe.read_versions_env()  # the real scripts/versions.env
+    stack = probe.pinned_stack(env)
+    assert stack.key == "current" and stack.api == int(env["TARGET_SDK"])
+    assert stack.agp == env["ANDROID_GRADLE_PLUGIN_VERSION"] and stack.gradle == env["GRADLE_VERSION"]
+    assert stack.gradle_sha256 == env["GRADLE_DIST_SHA256"]
+    assert stack.compile_sdk == f"{env['COMPILE_SDK']}.{env['COMPILE_SDK_MINOR']}"
+    assert env["SDK_PACKAGES"].startswith("platforms;android-")  # quoted values keep their spaces
+
+
+def test_pinned_stack_adds_compose_when_pinned(tmp_path):
+    f = tmp_path / "versions.env"
+    f.write_text('# comment\nTARGET_SDK=37\nCOMPILE_SDK_MINOR=2\nANDROID_GRADLE_PLUGIN_VERSION="9.5.3"\n'
+                 'GRADLE_VERSION="9.9.3"\nGRADLE_DIST_SHA256="abc"\nKOTLIN_VERSION="2.5.0"\n'
+                 'COMPOSE_BOM_VERSION="2026.12.00"\nACTIVITY_COMPOSE_VERSION="1.13.0"\n')
+    stack = probe.pinned_stack(probe.read_versions_env(f))
+    assert stack.apps == ("java", "compose") and stack.builtin_kotlin and stack.compose_bom == "2026.12.00"

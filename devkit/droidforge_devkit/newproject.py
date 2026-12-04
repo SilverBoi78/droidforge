@@ -54,16 +54,24 @@ Without MCP, the same as commands: `droidforge-devkit build`, `install`, `launch
 
 ## Limits of this setup (keep to these unless the user asks otherwise)
 
-- Installed Android SDK: platform 34 and build-tools 34.0.0. Keep `compileSdk 34`,
-  `targetSdk 34` and `buildToolsVersion "34.0.0"`. Other versions aren't installed,
-  and installing them needs the user to accept Google's license.
-- Keep Android Gradle Plugin 8.5.2 and the Gradle wrapper (8.7). Newer ones may need an
-  SDK that isn't installed. Don't regenerate or replace the wrapper files.
-- `aapt2` comes from Debian (ARM) via `~/.gradle/gradle.properties`. Don't set
+- Installed Android SDK: platform 37.2 (Android 17) and build-tools 36.0.0. Keep
+  `compileSdk {{ version = release(37) {{ minorApiLevel = 2 }} }}` and `targetSdk = 37` in
+  `app/build.gradle.kts`. Other SDK versions aren't installed.
+- Keep Android Gradle Plugin 9.5.3 and the Gradle wrapper (9.9.3). Don't regenerate or
+  replace the wrapper files.
+- AGP 9 has Kotlin built in. Don't add the `org.jetbrains.kotlin.android` plugin. For
+  Jetpack Compose, add the `org.jetbrains.kotlin.plugin.compose` plugin (Kotlin 2.5.0) and
+  `buildFeatures {{ compose = true }}`. Compose BOM 2026.12.00 with activity-compose 1.13.0
+  was tested with this setup.
+- `aapt2` is Termux's ARM build, set in `~/.gradle/gradle.properties`. Don't set
   `android.aapt2FromMavenOverride` in this project; Google's own aapt2 only runs on x86.
-- Libraries (AndroidX, Material Components, Kotlin) are fine. The first build after adding
-  one downloads it, which needs internet. Kotlin and Jetpack Compose should work but
-  haven't been tried with droidforge yet.
+- Apps targeting Android 15+ are drawn edge to edge, behind the status and navigation bars.
+  Keep content clear of them: the template's root layout uses `android:fitsSystemWindows="true"`
+  (Compose: `Scaffold` or `Modifier.safeDrawingPadding()`).
+- On tablets, Android 16+ ignores orientation locks for apps that target it, so layouts
+  must work in any size and orientation, including split screen.
+- Libraries (AndroidX, Material Components) are fine. The first build after adding one
+  downloads it, which needs internet.
 - The first build takes a few minutes; later builds are much faster.
 - Keep the app id `{package}` so this app doesn't replace another one on the device.
 
@@ -201,7 +209,7 @@ def create(
         if path.is_file() and path.suffix in TEXT_SUFFIXES:
             text = path.read_text()
             new = text.replace(TEMPLATE_PACKAGE, package)
-            if path.name == "settings.gradle":
+            if path.name in ("settings.gradle", "settings.gradle.kts"):
                 new = re.sub(r'rootProject\.name = ".*"', f'rootProject.name = "{slug}"', new)
             if path.name == "strings.xml":
                 new = re.sub(r'<string name="app_name">.*?</string>',

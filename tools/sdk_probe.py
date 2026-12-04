@@ -1,12 +1,16 @@
-"""droidforge SDK probe: which ARM aapt2 can build apps for the newest Android SDK?
+"""droidforge SDK probe: do the newest Android SDK, Gradle, Kotlin and Compose work on this device?
 
 Runs INSIDE Debian. Start it from Termux with `bash tools/sdk-probe.sh`, which copies the
 files it needs into Debian and makes sure ADB is connected.
 
-For each aapt2 (Debian's, and Termux's if installed), each stack and each kind of app
-(plain Java, Kotlin + Compose), it makes a small throwaway project, builds it, and if
-that works installs and opens it on this device and checks what the dev kit sees on screen.
-Then it uninstalls the test app.
+Run it before raising the versions in scripts/versions.env. For each stack (the newest
+versions, and droidforge's current pins) and each kind of app (plain Java, Kotlin + Compose),
+it makes a small throwaway project, builds it with the ARM aapt2, and if that works installs
+and opens it on this device and checks what the dev kit sees on screen. Then it uninstalls
+the test app.
+
+M6 used it to pick the aapt2: Termux's (Android 16 sources) builds everything; Debian's
+(Android 14) can't read SDK 36+ (`--aapt2 debian` still tries it).
 
 It changes nothing in your setup:
 - the aapt2 to use is passed with -P on the command line, not written to ~/.gradle;
@@ -75,9 +79,34 @@ class Stack:
         return ", ".join(parts)
 
 
+VERSIONS_ENV = Path(__file__).resolve().parent.parent / "scripts/versions.env"
+
+
+def read_versions_env(path: Path = VERSIONS_ENV) -> dict[str, str]:
+    """KEY="value" lines of scripts/versions.env (it's plain shell)."""
+    out = {}
+    for line in path.read_text().splitlines():
+        m = re.match(r'^([A-Z][A-Z0-9_]*)=(?:"([^"]*)"|(\S*))', line)
+        if m:
+            out[m.group(1)] = m.group(2) if m.group(2) is not None else m.group(3)
+    return out
+
+
+def pinned_stack(env: dict[str, str]) -> Stack:
+    """What droidforge installs today, from versions.env."""
+    agp = env["ANDROID_GRADLE_PLUGIN_VERSION"]
+    compose = all(env.get(k) for k in ("KOTLIN_VERSION", "COMPOSE_BOM_VERSION", "ACTIVITY_COMPOSE_VERSION"))
+    return Stack(
+        "current", f"droidforge's pins (API {env['TARGET_SDK']})", int(env["TARGET_SDK"]), agp,
+        env["GRADLE_VERSION"], env["GRADLE_DIST_SHA256"],
+        env.get("KOTLIN_VERSION", ""), env.get("COMPOSE_BOM_VERSION", ""), env.get("ACTIVITY_COMPOSE_VERSION", ""),
+        builtin_kotlin=lv.vkey(agp) >= (9,), apps=("java", "compose") if compose else ("java",),
+        api_minor=int(env.get("COMPILE_SDK_MINOR") or 0))
+
+
 def resolve_stacks(wanted: list[str], say=print) -> list[Stack]:
     """Look up versions online. `latest` = newest of everything; `agp8` = newest AGP 8 with
-    API 36 (the fallback); `current` = what droidforge uses today (API 34)."""
+    API 36 (the old fallback); `current` = droidforge's pins from scripts/versions.env."""
     stacks = []
     kotlin = lv.kotlin()
     if "latest" in wanted:
@@ -100,9 +129,7 @@ def resolve_stacks(wanted: list[str], say=print) -> list[Stack]:
             "agp8", "Fallback (API 36, AGP 8)", 36, agp, g["version"], g["sha256"],
             kotlin, lv.compose_bom_for(36) or "", lv.activity_compose_for(36) or ""))
     if "current" in wanted:
-        stacks.append(Stack(
-            "current", "Today's droidforge (API 34)", 34, "8.5.2", "8.7",
-            "544c35d6bd849ae8a5ed0bcea39ba677dc40f49df7d1835561582da2009b961d", apps=("java",)))
+        stacks.append(pinned_stack(read_versions_env()))
     return stacks
 
 
@@ -429,9 +456,9 @@ def aapt2_version(path: str) -> tuple[bool, str]:
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--stacks", default="latest,agp8,current",
-                    help="comma-separated: latest, agp8, current (default: all)")
-    ap.add_argument("--aapt2", default="debian,termux", help="comma-separated: debian, termux")
+    ap.add_argument("--stacks", default="latest,current",
+                    help="comma-separated: latest, current, agp8 (default: latest,current)")
+    ap.add_argument("--aapt2", default="termux", help="comma-separated: termux, debian (default: termux)")
     ap.add_argument("--apps", default="java,compose", help="comma-separated: java, compose")
     ap.add_argument("--no-device", action="store_true", help="only build; don't install and open")
     ap.add_argument("--timeout", type=int, default=60, help="minutes per build (default 60)")
@@ -474,8 +501,7 @@ def main(argv=None) -> int:
     apps = [a.strip() for a in args.apps.split(",")]
     (WORK / "logs").mkdir(parents=True, exist_ok=True)
     results: list[Result] = []
-    jobs = [(a, s, app) for s in stacks for app in s.apps if app in apps for a in aapts
-            if not (s.key == "current" and a == "debian")]  # Debian's aapt2 with API 34 is known to work
+    jobs = [(a, s, app) for s in stacks for app in s.apps if app in apps for a in aapts]
     for n, (aname, stack, app) in enumerate(jobs, 1):
         pkg = package_for(stack, app, aname)
         root = WORK / f"{stack.key}-{app}-{aname}"

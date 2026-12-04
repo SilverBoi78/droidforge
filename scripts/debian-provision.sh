@@ -64,11 +64,14 @@ deb_check_tools() {
   step "Java and aapt2"
   have java || die "Java is missing." "Run inside Debian: apt-get install default-jdk-headless"
   ok "$(java -version 2>&1 | head -n1)"
-  [[ -x $DEBIAN_AAPT2_PATH ]] ||
-    die "aapt2 is missing at $DEBIAN_AAPT2_PATH." "Run inside Debian: apt-get install aapt"
-  "$DEBIAN_AAPT2_PATH" version >/dev/null 2>&1 ||
-    die "$DEBIAN_AAPT2_PATH is installed but doesn't run." "Run inside Debian: apt-get install --reinstall aapt"
-  ok "aapt2: $("$DEBIAN_AAPT2_PATH" version 2>&1 | head -n1)"
+  # Builds use Termux's aapt2 (installed by setup.sh's Termux packages step).
+  [[ -x $AAPT2_PATH ]] ||
+    die "Termux's aapt2 isn't visible from Debian at $AAPT2_PATH." \
+      "In Termux, run: pkg install aapt2 && pkg upgrade proot-distro" "Then run bash setup.sh again."
+  "$AAPT2_PATH" version >/dev/null 2>&1 ||
+    die "Termux's aapt2 is installed but doesn't run from Debian." \
+      "In Termux, run: pkg upgrade aapt2 proot-distro" "Then run bash setup.sh again."
+  ok "aapt2 (ARM, from Termux): $("$AAPT2_PATH" version 2>&1 | head -n1)"
 }
 
 # Prints what `sdkmanager --version` reports, e.g. 19.0 (empty if it doesn't run).
@@ -181,18 +184,24 @@ deb_gradle_properties() {
   step "Gradle settings (~/.gradle/gradle.properties)"
   local gp="$HOME/.gradle/gradle.properties" cur bak
 
-  # Gradle normally downloads Google's aapt2, which is x86-only. Use Debian's ARM build instead.
+  # Gradle normally downloads Google's aapt2, which is x86-only. Use Termux's ARM build instead.
   cur=$(prop_get "$gp" android.aapt2FromMavenOverride)
-  if [[ $cur == "$DEBIAN_AAPT2_PATH" ]]; then
-    ok "Gradle already uses Debian's ARM aapt2"
+  if [[ $cur == "$AAPT2_PATH" ]]; then
+    ok "Gradle already uses Termux's ARM aapt2"
   elif [[ -z $cur ]]; then
-    prop_set "$gp" android.aapt2FromMavenOverride "$DEBIAN_AAPT2_PATH"
-    ok "Told Gradle to use Debian's ARM aapt2 ($DEBIAN_AAPT2_PATH)"
+    prop_set "$gp" android.aapt2FromMavenOverride "$AAPT2_PATH"
+    ok "Told Gradle to use Termux's ARM aapt2 ($AAPT2_PATH)"
+  elif [[ $cur == "$OLD_AAPT2_PATH" ]]; then
+    # Set by an older droidforge. Debian's aapt2 (Android 14) can't build for Android 36+.
+    bak=$(backup_file "$gp")
+    prop_set "$gp" android.aapt2FromMavenOverride "$AAPT2_PATH"
+    ok "Switched Gradle from Debian's older aapt2 to Termux's (backup: $bak)"
+    info "Termux's aapt2 builds apps for the newest Android, and your existing apps too."
   else
     warn "android.aapt2FromMavenOverride is set to '$cur'."
-    if ask_yes_no "Change it to $DEBIAN_AAPT2_PATH? (A backup of the file is kept.)" y; then
+    if ask_yes_no "Change it to $AAPT2_PATH? (A backup of the file is kept.)" y; then
       bak=$(backup_file "$gp")
-      prop_set "$gp" android.aapt2FromMavenOverride "$DEBIAN_AAPT2_PATH"
+      prop_set "$gp" android.aapt2FromMavenOverride "$AAPT2_PATH"
       ok "Changed (backup: $bak)"
     else
       warn "Left as it is. Builds fail if that aapt2 doesn't run on ARM."
@@ -257,13 +266,25 @@ deb_check_devkit() {
   _log "devkit check: $out"
 }
 
+# Copies the template to ~/droidforge-hello. A sample from an older droidforge (other
+# versions) is set aside first, so that the current template is what gets tested.
+deb_prepare_sample() {
+  local t="$DF_ROOT/templates/hello-java" bak
+  if [[ -d $SAMPLE_DIR ]] && ! cmp -s "$t/app/build.gradle.kts" "$SAMPLE_DIR/app/build.gradle.kts"; then
+    bak="$SAMPLE_DIR.old-$(date +%Y%m%d-%H%M%S)"
+    mv "$SAMPLE_DIR" "$bak"
+    info "The sample app was from an older droidforge; moved it to $bak"
+  fi
+  if [[ ! -d $SAMPLE_DIR ]]; then
+    cp -r "$t" "$SAMPLE_DIR"
+    info "Copied the template to $SAMPLE_DIR"
+  fi
+}
+
 deb_build_sample() {
   step "Building the sample app"
   [[ -x $SDKMANAGER ]] || die "The Android SDK isn't set up yet." "Run: bash setup.sh"
-  if [[ ! -d $SAMPLE_DIR ]]; then
-    cp -r "$DF_ROOT/templates/hello-java" "$SAMPLE_DIR"
-    info "Copied the template to $SAMPLE_DIR"
-  fi
+  deb_prepare_sample
   info "The first build downloads Gradle and the Android build plugin. Later builds take seconds."
   (cd "$SAMPLE_DIR" && ./gradlew assembleDebug) ||
     die "The sample app didn't build." \
@@ -329,10 +350,17 @@ deb_doctor() {
   else
     bad "Java doesn't run." "Inside Debian: apt-get install default-jdk-headless"
   fi
-  if out=$("$DEBIAN_AAPT2_PATH" version 2>&1); then
-    ok "aapt2 (ARM, from Debian): $(head -n1 <<<"$out")"
+  if out=$("$AAPT2_PATH" version 2>&1); then
+    ok "aapt2 (ARM, from Termux): $(head -n1 <<<"$out")"
   else
-    bad "$DEBIAN_AAPT2_PATH is missing or doesn't run." "Inside Debian: apt-get install --reinstall aapt"
+    bad "Termux's aapt2 is missing or doesn't run from Debian ($AAPT2_PATH)." \
+      "In Termux: pkg install aapt2 && pkg upgrade proot-distro"
+  fi
+  if have aapt; then
+    ok "aapt (Debian's, the dev kit reads app ids with it)"
+  else
+    caution "Debian's aapt is missing. The dev kit then reads app ids from build.gradle instead." \
+      "Inside Debian: apt-get install aapt"
   fi
 
   step "Android SDK ($ANDROID_HOME)"
@@ -366,12 +394,15 @@ deb_doctor() {
   step "Gradle settings"
   local gp="$HOME/.gradle/gradle.properties" cur
   cur=$(prop_get "$gp" android.aapt2FromMavenOverride)
-  if [[ $cur == "$DEBIAN_AAPT2_PATH" ]]; then
-    ok "Gradle uses Debian's ARM aapt2"
+  if [[ $cur == "$AAPT2_PATH" ]]; then
+    ok "Gradle uses Termux's ARM aapt2"
   elif [[ -z $cur ]]; then
-    bad "Gradle isn't told to use Debian's aapt2, so builds fail with an aapt2 error." "$FIX_SETUP"
+    bad "Gradle isn't told to use the ARM aapt2, so builds fail with an aapt2 error." "$FIX_SETUP"
+  elif [[ $cur == "$OLD_AAPT2_PATH" ]]; then
+    bad "Gradle still uses Debian's older aapt2, which can't build for Android $TARGET_SDK." \
+      "$FIX_SETUP It switches Gradle to Termux's aapt2."
   else
-    bad "Gradle uses aapt2 from '$cur'." "Set android.aapt2FromMavenOverride=$DEBIAN_AAPT2_PATH in $gp, or run bash setup.sh in Termux."
+    bad "Gradle uses aapt2 from '$cur'." "Set android.aapt2FromMavenOverride=$AAPT2_PATH in $gp, or run bash setup.sh in Termux."
   fi
   cur=$(prop_get "$gp" org.gradle.jvmargs)
   if [[ -n $cur ]]; then ok "Gradle memory setting: $cur"; else caution "No Gradle memory setting (org.gradle.jvmargs)." "$FIX_SETUP"; fi

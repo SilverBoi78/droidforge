@@ -110,13 +110,25 @@ eq "template Gradle version" "https\\://services.gradle.org/distributions/gradle
   "$(prop_get "$T/gradle/wrapper/gradle-wrapper.properties" distributionUrl)"
 eq "template Gradle sha256" "$GRADLE_DIST_SHA256" "$(prop_get "$T/gradle/wrapper/gradle-wrapper.properties" distributionSha256Sum)"
 check "template wrapper jar sha256" check_sha256 "$T/gradle/wrapper/gradle-wrapper.jar" "$GRADLE_WRAPPER_JAR_SHA256"
-check "template AGP version" grep -q "id 'com.android.application' version '$ANDROID_GRADLE_PLUGIN_VERSION'" "$T/build.gradle"
-check "template compileSdk" grep -qE "^\s*compileSdk $COMPILE_SDK\$" "$T/app/build.gradle"
-check "template targetSdk" grep -qE "^\s*targetSdk $TARGET_SDK\$" "$T/app/build.gradle"
-check "template minSdk" grep -qE "^\s*minSdk $MIN_SDK\$" "$T/app/build.gradle"
-check "template buildTools" grep -q "buildToolsVersion \"$BUILD_TOOLS_VERSION\"" "$T/app/build.gradle"
+A="$T/app/build.gradle.kts"
+check "template AGP version" grep -q "id(\"com.android.application\") version \"$ANDROID_GRADLE_PLUGIN_VERSION\"" "$T/build.gradle.kts"
+check "template compileSdk" grep -qE "^\s*version = release\($COMPILE_SDK\) \{\$" "$A"
+check "template compileSdk minor" grep -qE "^\s*minorApiLevel = $COMPILE_SDK_MINOR\$" "$A"
+check "template targetSdk" grep -qE "^\s*targetSdk = $TARGET_SDK\$" "$A"
+check "template minSdk" grep -qE "^\s*minSdk = $MIN_SDK\$" "$A"
+# AGP picks its default build-tools (BUILD_TOOLS_VERSION); setup installs that one.
+check "template leaves buildTools to AGP" not grep -q "buildToolsVersion" "$A"
+check "no Groovy build files left" not test -e "$T/build.gradle" -o -e "$T/app/build.gradle" -o -e "$T/settings.gradle"
 check "SDK_PACKAGES has build-tools" grep -q "build-tools;$BUILD_TOOLS_VERSION" <<<"$SDK_PACKAGES"
-check "SDK_PACKAGES has platform" grep -q "platforms;android-$COMPILE_SDK" <<<"$SDK_PACKAGES"
+check "SDK_PACKAGES has platform" grep -q "platforms;android-$COMPILE_SDK.$COMPILE_SDK_MINOR" <<<"$SDK_PACKAGES"
+check "Termux installs aapt2" grep -qw "aapt2" <<<"$TERMUX_PACKAGES"
+check "aapt2 path is in Termux" grep -q "^/data/data/com.termux/files/usr/bin/" <<<"$AAPT2_PATH"
+# The notes for the coding agent in new projects name the same versions.
+NP="$REPO/devkit/droidforge_devkit/newproject.py"
+check "agent notes: AGP" grep -q "Android Gradle Plugin $ANDROID_GRADLE_PLUGIN_VERSION" "$NP"
+check "agent notes: Gradle" grep -q "Gradle wrapper ($GRADLE_VERSION)" "$NP"
+check "agent notes: SDK" grep -q "platform $COMPILE_SDK.$COMPILE_SDK_MINOR .* build-tools $BUILD_TOOLS_VERSION" "$NP"
+check "agent notes: targetSdk" grep -q "targetSdk = $TARGET_SDK" "$NP"
 check "cmdline-tools URL has build" grep -q "commandlinetools-linux-${CMDLINE_TOOLS_BUILD}_latest.zip" <<<"$CMDLINE_TOOLS_URL"
 
 # --- 4. ADB connection logic with a fake adb ------------------------------------
@@ -230,7 +242,7 @@ if [[ -f $REPO/doctor.sh ]]; then
   echo x >"$DEBIAN_ROOTFS/opt/droidforge/devkit/build/lib/droidforge_devkit/kit.py"
   echo x >"$DEBIAN_ROOTFS/opt/droidforge/devkit/droidforge_devkit.egg-info/PKG-INFO"
   eq "install_hash: pip's build files ignored" "$(install_hash "$FAKE_CLONE")" "$(install_hash "$DEBIAN_ROOTFS/opt/droidforge")"
-  echo "// changed" >>"$FAKE_CLONE/templates/hello-java/app/build.gradle"
+  echo "// changed" >>"$FAKE_CLONE/templates/hello-java/app/build.gradle.kts"
   check "install_hash: change detected" \
     not test "$(install_hash "$FAKE_CLONE")" == "$(install_hash "$DEBIAN_ROOTFS/opt/droidforge")"
 
@@ -240,16 +252,19 @@ if [[ -f $REPO/doctor.sh ]]; then
   fake() { printf '#!/usr/bin/env bash\n%s\n' "$2" >"$DF/$1"; chmod +x "$DF/$1"; }
   fake dpkg-query 'printf "install ok installed"'
   fake java 'echo "openjdk version \"21.0.5\"" >&2'
-  fake aapt2 'echo "Android Asset Packaging Tool (aapt) 2.19-debian"'
+  fake aapt2 'echo "Android Asset Packaging Tool (aapt) 2.20-android-16.0.0_r4"'
+  fake aapt 'echo "Android Asset Packaging Tool, v0.2-debian"'
   fake devkit 'echo "droidforge dev kit"; [[ -f $HOME/devkit-broken ]] && { echo "  ✗ No device"; exit 1; }; echo "All good."'
   fake claude 'echo "claude must not be run by the doctor" >&2; exit 1'
   printf '{"mcpServers": {"droidforge": {"type": "stdio", "command": "/root/.local/bin/droidforge-devkit"}}}' >"$DH/.claude.json"
-  mkdir -p "$DH/android-sdk/cmdline-tools/latest/bin" "$DH/android-sdk/licenses" \
-    "$DH/android-sdk/platforms/android-34" "$DH/android-sdk/build-tools/34.0.0"
+  mkdir -p "$DH/android-sdk/cmdline-tools/latest/bin" "$DH/android-sdk/licenses"
+  for p in $SDK_PACKAGES; do
+    mkdir -p "$DH/android-sdk/$(sdk_package_dir "$p")"
+    touch "$DH/android-sdk/$(sdk_package_dir "$p")/package.xml"
+  done
   printf '#!/usr/bin/env bash\necho 19.0\n' >"$DH/android-sdk/cmdline-tools/latest/bin/sdkmanager"
   chmod +x "$DH/android-sdk/cmdline-tools/latest/bin/sdkmanager"
-  touch "$DH/android-sdk/licenses/android-sdk-license" "$DH/android-sdk/platforms/android-34/package.xml" \
-    "$DH/android-sdk/build-tools/34.0.0/package.xml"
+  touch "$DH/android-sdk/licenses/android-sdk-license"
   # (aapt2 is the fake one here, so that's what Gradle must be told to use.)
   printf 'android.aapt2FromMavenOverride=%s/aapt2\norg.gradle.jvmargs=-Xmx2g\n' "$DF" >"$DH/.gradle/gradle.properties"
   printf '# >>> droidforge: android-sdk >>>\n# <<< droidforge: android-sdk <<<\n' >"$DH/.bashrc"
@@ -260,7 +275,7 @@ if [[ -f $REPO/doctor.sh ]]; then
     HOME="$DH" PATH="$DF:$PATH" DROIDFORGE_STATE_DIR="$DH/.local/state/droidforge" \
       DF_INSTALLED="$DEBIAN_ROOTFS/opt/droidforge" bash -c '
       . "$1/scripts/debian-provision.sh"
-      DEBIAN_AAPT2_PATH="$2/aapt2" DEBIAN_VERSION_FILE="$3"
+      AAPT2_PATH="$2/aapt2" DEBIAN_VERSION_FILE="$3"
       state_has devkit_hash || state_set devkit_hash "$(devkit_hash "$DF_INSTALLED/devkit")"
       deb_doctor' _ "$REPO" "$DF" "$WORK/debian_version" 2>&1
   }
@@ -284,6 +299,26 @@ if [[ -f $REPO/doctor.sh ]]; then
   check "doctor: mcp add fix" grep -q "claude mcp add --scope user droidforge" <<<"$out"
   eq "doctor changes nothing" "android.aapt2FromMavenOverride=/x86/aapt2" "$(cat "$DH/.gradle/gradle.properties")"
   check "doctor: no license written" not test -e "$DH/android-sdk/licenses/android-sdk-license"
+
+  # Setups from before M6 point Gradle at Debian's aapt2: the doctor says so...
+  printf 'android.aapt2FromMavenOverride=%s\n' "$OLD_AAPT2_PATH" >"$DH/.gradle/gradle.properties"
+  check "doctor: old Debian aapt2 named" grep -q "still uses Debian's older aapt2" <<<"$(run_deb_doctor)"
+  # ...and setup switches it to Termux's without asking (stdin closed), keeping a backup.
+  HOME="$DH" bash -c '. "$1/scripts/debian-provision.sh"; deb_gradle_properties' _ "$REPO" </dev/null >/dev/null 2>&1
+  eq "setup: old aapt2 switched to Termux's" "$AAPT2_PATH" "$(prop_get "$DH/.gradle/gradle.properties" android.aapt2FromMavenOverride)"
+  check "setup: backup kept" compgen -G "$DH/.gradle/gradle.properties.droidforge-backup-*" >/dev/null
+  # An outdated sample app is set aside (not deleted) before the new template is copied.
+  mkdir -p "$DH/droidforge-hello/app"
+  echo "old" >"$DH/droidforge-hello/app/build.gradle"
+  HOME="$DH" bash -c '. "$1/scripts/debian-provision.sh"; deb_prepare_sample' _ "$REPO" >/dev/null 2>&1
+  check "sample: old one set aside" compgen -G "$DH/droidforge-hello.old-*/app/build.gradle" >/dev/null
+  check "sample: new template copied" cmp -s "$REPO/templates/hello-java/app/build.gradle.kts" "$DH/droidforge-hello/app/build.gradle.kts"
+  HOME="$DH" bash -c '. "$1/scripts/debian-provision.sh"; deb_prepare_sample' _ "$REPO" >/dev/null 2>&1
+  eq "sample: an up-to-date one is kept" "1" "$(compgen -G "$DH/droidforge-hello.old-*" | wc -l)"
+  # A path the user set themselves is only changed after asking ("n" keeps it).
+  printf 'android.aapt2FromMavenOverride=/my/aapt2\n' >"$DH/.gradle/gradle.properties"
+  HOME="$DH" bash -c '. "$1/scripts/debian-provision.sh"; deb_gradle_properties' _ "$REPO" <<<"n" >/dev/null 2>&1
+  eq "setup: user's own aapt2 kept when declined" "/my/aapt2" "$(prop_get "$DH/.gradle/gradle.properties" android.aapt2FromMavenOverride)"
 
   # doctor.sh adds the Debian counts to its own and hides the marker line.
   (

@@ -40,7 +40,8 @@ mirrors Android CLI's command names where it makes sense.
 ## How it works (short version)
 
 1. **Termux** (a terminal app) runs **Debian Linux** inside it with `proot-distro`.
-2. Debian provides Java, an ARM-native `aapt2`, the Android SDK and Gradle.
+2. Debian provides Java, the Android SDK and Gradle; Termux provides an ARM-native `aapt2`.
+   New apps use the newest Android (17, API 37) and build tools.
 3. **Wireless debugging + ADB** lets the device install and control apps on itself.
 4. A small **MCP server** (the "dev kit") gives the agent simple buttons: build, install,
    launch, screenshot, logs, tap, type.
