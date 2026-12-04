@@ -211,8 +211,9 @@ deb_gradle_properties() {
 
 # devkit_hash DIR  — fingerprint of the dev kit's source files (tests excluded).
 devkit_hash() {
-  (cd "$1" && find . -type f -not -path './tests/*' -not -name '*.pyc' | LC_ALL=C sort |
-    xargs sha256sum | sha256sum | cut -c1-16)
+  # pip leaves build/ and *.egg-info in the source folder when it installs; they aren't sources.
+  (cd "$1" && find . -type f -not -path './tests/*' -not -path './build/*' -not -path './*.egg-info/*' \
+    -not -name '*.pyc' | LC_ALL=C sort | xargs sha256sum | sha256sum | cut -c1-16)
 }
 
 # The dev kit is the MCP server that gives the coding agent its build/test tools.
@@ -289,6 +290,18 @@ claude_path() {
     [[ -x $p ]] && { printf '%s\n' "$p"; return 0; }
   done
   return 1
+}
+
+# Is the dev kit in Claude Code's user-level MCP servers (`claude mcp add --scope user`)?
+claude_has_devkit() {
+  python3 - "$HOME/.claude.json" 2>/dev/null <<'PY'
+import json, sys
+try:
+    servers = json.load(open(sys.argv[1])).get("mcpServers") or {}
+except (OSError, ValueError):
+    sys.exit(1)
+sys.exit(0 if "droidforge" in servers else 1)
+PY
 }
 
 deb_doctor() {
@@ -377,7 +390,7 @@ deb_doctor() {
     else
       ok "Installed: $DEVKIT_BIN"
     fi
-    if out=$(cd "$HOME" && with_timeout "$DEVKIT_BIN" check 2>&1); then
+    if out=$(cd "$HOME" && with_timeout "$DEVKIT_BIN" check </dev/null 2>&1); then
       ok "It reaches this device over ADB"
     else
       bad "The dev kit's own check found problems:"
@@ -386,10 +399,11 @@ deb_doctor() {
   fi
 
   step "Claude Code"
-  local claude
-  if ! claude=$(claude_path); then
+  # Read Claude Code's settings file instead of running `claude`: it's instant, and `claude`
+  # can stop and wait for the terminal when it runs under `timeout`.
+  if ! claude_path >/dev/null; then
     info "Not installed (optional). To install: curl -fsSL $CLAUDE_INSTALL_URL | bash"
-  elif with_timeout "$claude" mcp get droidforge >/dev/null 2>&1; then
+  elif claude_has_devkit; then
     ok "Installed, and droidforge's tools are connected"
   else
     bad "Claude Code doesn't know about droidforge's tools." \

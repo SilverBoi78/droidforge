@@ -24,6 +24,8 @@ All notable changes to droidforge are listed here.
   in `docs/manual-steps.md`, and `bash scripts/termux-setup.sh report` for sharing results.
 
 ### Fixed
+- `doctor.sh`: false "not installed yet" warnings right after `setup.sh`, and a hang at the
+  Claude Code check.
 - The battery check could miss that Termux is "Unrestricted" (a pipe closed early under
   `pipefail`).
 - `logs` after Android closed the app in the background showed unrelated system lines; it now

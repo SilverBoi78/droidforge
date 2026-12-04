@@ -343,3 +343,7 @@ Termux, proot-distro (Termux team), Debian's Android tools packagers (aapt/aapt2
     2. `gh repo edit SilverBoi78/droidforge --visibility public --accept-visibility-change-consequences`
     3. Turn on private vulnerability reporting, which `SECURITY.md` relies on: `gh api -X PUT repos/SilverBoi78/droidforge/private-vulnerability-reporting`
     4. Check that the README's images and links render on GitHub, and that the Actions run passes.
+  - First doctor run on the Tab S9, after `setup.sh`, found two bugs:
+    - Two false warnings ("changes that aren't installed yet" and "the installed dev kit is older"). `pip install` leaves `build/` and `*.egg-info` in `/opt/droidforge/devkit`, and both fingerprints counted them. They're now ignored, with a test that fails without the fix.
+    - It hung at the Claude Code step. It ran `claude mcp get` under `timeout`, which takes the terminal away from `claude`, so `claude` probably stopped and waited for it. The doctor now reads `~/.claude.json` (`mcpServers.droidforge`, the place `claude mcp add --scope user` writes to; checked on the laptop with a throwaway home) and doesn't run `claude` at all.
+

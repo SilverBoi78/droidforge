@@ -236,14 +236,15 @@ redact() {
 
 # install_hash DIR  — fingerprint of what setup.sh copies into Debian (/opt/droidforge), so
 # doctor.sh can tell whether the clone was updated (git pull) without running setup.sh again.
-# DIR is the repo or the copy; both have the same layout. Local junk (venvs, caches) is ignored.
+# DIR is the repo or the copy; both have the same layout. Local junk (venvs, caches, and the
+# build/ folder pip leaves in the dev kit's source when setup installs it) is ignored.
 install_hash() {
   (
     cd "$1" 2>/dev/null || exit 0
     {
       printf '%s\0' scripts/lib.sh scripts/versions.env scripts/debian-provision.sh
       find templates devkit \( -name .venv -o -name __pycache__ -o -name '*.egg-info' \
-        -o -name .pytest_cache \) -prune -o -type f -print0 2>/dev/null
+        -o -name .pytest_cache -o -name build \) -prune -o -type f -print0 2>/dev/null
     } | LC_ALL=C sort -z | xargs -0 sha256sum 2>&1 | sha256sum | cut -c1-16
   )
 }

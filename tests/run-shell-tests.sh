@@ -224,6 +224,12 @@ fi
 if [[ -f $REPO/doctor.sh ]]; then
   # The repo and setup's copy in Debian have the same fingerprint; a change shows.
   eq "install_hash: copy matches clone" "$(install_hash "$FAKE_CLONE")" "$(install_hash "$DEBIAN_ROOTFS/opt/droidforge")"
+  # Installing the dev kit (pip) leaves build/ and *.egg-info in the copy. That's not a change.
+  mkdir -p "$DEBIAN_ROOTFS/opt/droidforge/devkit/build/lib/droidforge_devkit" \
+    "$DEBIAN_ROOTFS/opt/droidforge/devkit/droidforge_devkit.egg-info"
+  echo x >"$DEBIAN_ROOTFS/opt/droidforge/devkit/build/lib/droidforge_devkit/kit.py"
+  echo x >"$DEBIAN_ROOTFS/opt/droidforge/devkit/droidforge_devkit.egg-info/PKG-INFO"
+  eq "install_hash: pip's build files ignored" "$(install_hash "$FAKE_CLONE")" "$(install_hash "$DEBIAN_ROOTFS/opt/droidforge")"
   echo "// changed" >>"$FAKE_CLONE/templates/hello-java/app/build.gradle"
   check "install_hash: change detected" \
     not test "$(install_hash "$FAKE_CLONE")" == "$(install_hash "$DEBIAN_ROOTFS/opt/droidforge")"
@@ -236,7 +242,8 @@ if [[ -f $REPO/doctor.sh ]]; then
   fake java 'echo "openjdk version \"21.0.5\"" >&2'
   fake aapt2 'echo "Android Asset Packaging Tool (aapt) 2.19-debian"'
   fake devkit 'echo "droidforge dev kit"; [[ -f $HOME/devkit-broken ]] && { echo "  ✗ No device"; exit 1; }; echo "All good."'
-  fake claude '[[ "$*" == "mcp get droidforge" && ! -f $HOME/no-mcp ]]'
+  fake claude 'echo "claude must not be run by the doctor" >&2; exit 1'
+  printf '{"mcpServers": {"droidforge": {"type": "stdio", "command": "/root/.local/bin/droidforge-devkit"}}}' >"$DH/.claude.json"
   mkdir -p "$DH/android-sdk/cmdline-tools/latest/bin" "$DH/android-sdk/licenses" \
     "$DH/android-sdk/platforms/android-34" "$DH/android-sdk/build-tools/34.0.0"
   printf '#!/usr/bin/env bash\necho 19.0\n' >"$DH/android-sdk/cmdline-tools/latest/bin/sdkmanager"
@@ -254,7 +261,7 @@ if [[ -f $REPO/doctor.sh ]]; then
       DF_INSTALLED="$DEBIAN_ROOTFS/opt/droidforge" bash -c '
       . "$1/scripts/debian-provision.sh"
       DEBIAN_AAPT2_PATH="$2/aapt2" DEBIAN_VERSION_FILE="$3"
-      state_set devkit_hash "$(devkit_hash "$DF_INSTALLED/devkit")"
+      state_has devkit_hash || state_set devkit_hash "$(devkit_hash "$DF_INSTALLED/devkit")"
       deb_doctor' _ "$REPO" "$DF" "$WORK/debian_version" 2>&1
   }
   out=$(run_deb_doctor)
@@ -264,7 +271,11 @@ if [[ -f $REPO/doctor.sh ]]; then
 
   rm "$DH/android-sdk/licenses/android-sdk-license"
   printf 'android.aapt2FromMavenOverride=/x86/aapt2\n' >"$DH/.gradle/gradle.properties"
-  touch "$DH/devkit-broken" "$DH/no-mcp"
+  touch "$DH/devkit-broken"
+  printf '{"mcpServers": {}}' >"$DH/.claude.json"
+  # pip's leftovers in the installed copy don't make the dev kit look outdated.
+  mkdir -p "$DEBIAN_ROOTFS/opt/droidforge/devkit/build/lib"
+  echo x >"$DEBIAN_ROOTFS/opt/droidforge/devkit/build/lib/extra.py"
   out=$(run_deb_doctor)
   eq "doctor (Debian): 4 problems, 1 caution" "@@doctor 4 1" "$(tail -n1 <<<"$out")"
   check "doctor: license fix" grep -q "license hasn't been accepted" <<<"$out"
