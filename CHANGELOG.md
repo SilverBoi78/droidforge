@@ -4,6 +4,14 @@ All notable changes to droidforge are listed here.
 
 ## Unreleased
 
+### Added
+- M7: a Kotlin + Jetpack Compose template (`templates/compose-kotlin`):
+  `droidforge-devkit new NAME --compose`, or `template="compose"` in the `new_project` tool.
+  Material 3 with a light/dark theme, edge to edge, and `testTagsAsResourceId` so test tags
+  show up as ids in `ui_tree`. Kotlin 2.5.0, Compose BOM 2026.12.00 and activity-compose
+  1.13.0 are pinned in `scripts/versions.env`. `AGENTS.md` in Compose projects explains how to
+  test them with droidforge.
+
 ### Changed
 - M6: new apps use the newest versions: Android SDK 37.2 (Android 17, `targetSdk` 37),
   Android Gradle Plugin 9.5.3 and Gradle 9.9.3. The template's build files are now Kotlin

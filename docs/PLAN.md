@@ -180,8 +180,8 @@ Termux source/version · arch · Wi-Fi + Wireless debugging reachable · ADB con
 3. **M3:** solve the "two worlds" ADB question (§4), then dev kit `device_status`, `build`, `install`, `launch`, `screenshot`, `logs`.
 4. **M4:** `ui_tree`, `tap`/`type`. End-to-end demo: user says "make me a tip calculator" and the agent builds, installs, checks and fixes it on its own.
 5. **M5:** `doctor.sh`, README polish with screenshots, troubleshooting doc, make the repo public.
-6. **M6:** newer Android SDK (36, ideally 37), with an ARM aapt2 that can handle it. See §13. Step 1 ✅ (probe on the Tab S9); step 2 written, to verify on the device.
-7. **M7:** Kotlin + Jetpack Compose template (`droidforge-devkit new NAME --compose`). See §13.
+6. **M6:** newer Android SDK (36, ideally 37), with an ARM aapt2 that can handle it. See §13. Step 1 ✅ (probe on the Tab S9); step 2 ✅ (verified on the Tab S9, 2026-12-04).
+7. **M7:** Kotlin + Jetpack Compose template (`droidforge-devkit new NAME --compose`). See §13. Written, to verify on the device.
 8. **Later:** release builds for Google Play (signed AAB); web-app template; Flutter; an AVF path for devices that support Android's Linux Terminal (Pixels, Galaxy Tab S11, Exynos Galaxys), which needs no proot.
 
 ## 10. Development workflow (laptop ↔ tablet)
@@ -523,3 +523,26 @@ Possible dev kit support: a `build_release` tool and a guide to creating and bac
     - `droidforge-devkit new` + build/install/launch;
     - an existing SDK 34 app still builds;
     - whether `aapt dump badging` (Debian, Android 14) reads an API 37 APK. If it doesn't, the package name still comes from the Gradle file, but `launch` loses the activity name.
+
+- **2026-12-04 — M6 step 2 verified on the Tab S9.** `setup.sh` re-run (aapt2 switch, SDK 37.2, new sample) and `doctor.sh` came back clean. Claude Code made a new app (a calorie tracker) from the new template, then built, installed and tested it: taps and typed numbers worked. Not reported yet: whether an existing SDK 34 app (the tip calculator) still builds. The probe's `current` stack (API 34 with Termux's aapt2) passed earlier, so it's expected to.
+- **2026-12-04 — M7 (step 3) written: `templates/compose-kotlin`, to verify on the Tab S9.**
+  - **Template:** the same wrapper, SDK, AGP and gradle.properties as the Java one.
+    - Compose compiler plugin (Kotlin 2.5.0), no `kotlin.android` (AGP 9).
+    - BOM 2026.12.00 (ui 1.13.1, material3 1.5.0) and activity-compose 1.13.0, pinned in `versions.env`. The shell tests check the template against them.
+    - `kotlin.compiler.execution.strategy=in-process` in the project's gradle.properties, as in the probe.
+  - **Screen:**
+    - `enableEdgeToEdge()` + `Scaffold`; a light/dark `AppTheme` with dynamic colors on 31+;
+    - a greeting from `strings.xml` (so `new` renames it), and a button with `testTag("tap_button")`;
+    - `Modifier.semantics { testTagsAsResourceId = true }` on the root.
+  - **No opt-in for `testTagsAsResourceId`.** It's stable in ui 1.13.1: the class has no experimental marker. `ExperimentalComposeUiApi` isn't in ui-android 1.13.1, so an `@OptIn` for it would break the build.
+  - **Checked on the laptop:**
+    - Gradle 9.9.3 configures the project and resolves all dependencies;
+    - every class the screen uses exists in the resolved AARs.
+    - Not compiled: the laptop has no Android SDK and no javac.
+  - **`newproject.py`:**
+    - `template` = `java` (default) or `compose`;
+    - renames the package folder under `src/main/java` or `src/main/kotlin`;
+    - Kotlin hard keywords added to the reserved package words;
+    - `AGENTS.md` = shared limits + per-template notes. The Compose notes cover the BOM, keeping in-process Kotlin, test tags, contentDescription, tapping fields before typing, and animations.
+  - **The default stays Java** until Compose is verified on the device. Then decide with the user (plan §13.4).
+  - **To verify on the Tab S9:** `droidforge-devkit new NAME --compose`, then build/install/launch; `ui_tree` shows `id=tap_button`; tap by text and by id; light and dark mode; first and later build times.

@@ -65,6 +65,8 @@ def main(argv: list[str] | None = None) -> int:
     n.add_argument("name", nargs="+", help="the app's name, e.g. tip-calculator or \"Tip Calculator\"")
     n.add_argument("--package", help="app id, e.g. com.yourname.tipcalculator (default: from the name)")
     n.add_argument("--folder", help="where to create it (default: a new folder named after the app)")
+    n.add_argument("--compose", dest="template", action="store_const", const="compose", default="java",
+                   help="Kotlin + Jetpack Compose instead of Java with XML layouts")
     sub.add_parser("status", help="device status")
     b = sub.add_parser("build", help="build the app")
     b.add_argument("task", nargs="?", default="assembleDebug")
@@ -108,7 +110,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "check":
             return _check(kit)
         if args.command == "new":
-            print(kit.new_project(" ".join(args.name), args.package, args.folder))
+            print(kit.new_project(" ".join(args.name), args.package, args.folder, args.template))
             print(f"\nNext:\n  cd {kit.cwd} && claude\nThen describe the app you want.")
             return 0
         if args.command == "status":

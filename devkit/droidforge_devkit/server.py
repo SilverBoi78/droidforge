@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from mcp.server.mcpserver import Image, MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
@@ -18,8 +18,9 @@ Tools for building and testing an Android app on the Android device you are runn
 (there is no emulator: the device is the test device). They work on the Gradle project in
 the current folder.
 
-No project yet? `new_project` starts one from droidforge's template (known to build here),
-with its own app id. Read its AGENTS.md: it lists the limits of this on-device setup.
+No project yet? `new_project` starts one from droidforge's templates (known to build here),
+with its own app id: Java with XML layouts, or Kotlin with Jetpack Compose
+(template="compose"). Read its AGENTS.md: it lists the limits of this on-device setup.
 
 Loop: build → install → launch → screenshot and/or logs → fix the code → repeat.
 - `build` returns only the errors (file:line), not the whole Gradle log.
@@ -96,11 +97,17 @@ def create_server(kit: DevKit | None = None) -> MCPServer:
             Field(description="Where to create it. Default: the current folder if it's empty, "
                   "otherwise a new folder named after the app inside it."),
         ] = None,
+        template: Annotated[
+            Literal["java", "compose"],
+            Field(description="'java': Java with classic XML layouts (default). "
+                  "'compose': Kotlin with Jetpack Compose and Material 3."),
+        ] = "java",
     ) -> str:
-        """Start a new Android app from droidforge's template: a one-screen Java app that is known to
-        build on this device, with its own name and app id, plus AGENTS.md describing this setup's
-        limits. The other tools then work on the new project."""
-        return call("new_project", kit.new_project, name=name, package=package, folder=folder)
+        """Start a new Android app from one of droidforge's templates: a one-screen app that is known
+        to build on this device, with its own name and app id, plus AGENTS.md describing this
+        setup's limits. The other tools then work on the new project."""
+        return call("new_project", kit.new_project, name=name, package=package, folder=folder,
+                    template=template)
 
     @server.tool(annotations=READ_ONLY, structured_output=False)
     def device_status() -> str:

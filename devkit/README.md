@@ -18,7 +18,7 @@ An [MCP](https://modelcontextprotocol.io) server that gives a coding agent simpl
 | `key` | Press BACK, ENTER, DEL (backspace), TAB, arrows and a few more. No power or volume keys. |
 | `stop` | Force-stop the app. |
 | `uninstall` | Uninstall the app. This deletes its data, so the agent is told to ask first. |
-| `new_project` | Start a new app from droidforge's template, with its own name and app id (see below). |
+| `new_project` | Start a new app from droidforge's templates (Java, or Kotlin + Compose), with its own name and app id (see below). |
 
 Every tool works on the Gradle project in the current folder (or the nearest folder above it with
 `gradlew`). Actions only touch **that project's own app**; there is no "run any adb command" tool.
@@ -37,8 +37,10 @@ If an input makes the app crash, the reply says so and includes the crash.
 
 ## New apps
 
-`droidforge-devkit new NAME` (or the `new_project` tool) copies `templates/hello-java`, the
-smallest app known to build on the device, and makes it a new app:
+`droidforge-devkit new NAME` (or the `new_project` tool) copies a template that's known to
+build on the device, and makes it a new app. `templates/hello-java` (Java, classic XML
+layouts) is the default; `--compose` (tool: `template="compose"`) uses
+`templates/compose-kotlin` (Kotlin, Jetpack Compose, Material 3). Each new app gets:
 
 - its own **app id** (`com.example.tipcalculator`, or `--package com.you.tips`) and Java package
   folder, so apps don't replace each other on the device;
@@ -54,8 +56,10 @@ Where: an empty current folder becomes the project; otherwise a new folder named
 is made inside the current one (`--folder` to choose). It refuses to write into a folder that
 isn't empty, or into another project.
 
-The template only decides the starting point (Java, classic XML layouts, no libraries). The
-agent can change anything, including switching to Kotlin, if you ask.
+The template only decides the starting point. The agent can change anything if you ask.
+For Compose apps, `AGENTS.md` also explains how to test them with droidforge: test tags show up
+as ids in `ui_tree` (the template turns on `testTagsAsResourceId`), and icons need a
+`contentDescription` to be found.
 
 ## Phones and tablets
 
@@ -81,6 +85,7 @@ The same actions work without MCP, for people and for agents without MCP support
 
 ```sh
 droidforge-devkit new tip-calculator   # start a new app in ~/tip-calculator (run from ~)
+droidforge-devkit new tip-calculator --compose   # the same in Kotlin + Jetpack Compose
 droidforge-devkit check        # is everything working? (adb, device, aapt, SDK)
 droidforge-devkit status
 droidforge-devkit build        # or: build clean

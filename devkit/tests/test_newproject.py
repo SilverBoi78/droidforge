@@ -113,3 +113,36 @@ def test_kit_switches_to_the_new_project(home, runner):
     out = kit.new_project("Tip Calculator")
     assert out.startswith('Created "Tip Calculator"')
     assert kit.project() == (home / "tip-calculator").resolve()
+
+
+def test_compose_project(home):
+    p = create(home, "tip-calculator", template="compose")
+    root = p.path
+    kotlin = root / "app/src/main/kotlin"
+    activity = kotlin / "com/example/tipcalculator/MainActivity.kt"
+    assert activity.read_text().startswith("package com.example.tipcalculator\n")
+    assert not (kotlin / "com/example/hello").exists()
+    assert not (root / "app/src/main/java").exists()
+    gradle = (root / "app/build.gradle.kts").read_text()
+    assert 'applicationId = "com.example.tipcalculator"' in gradle and "compose = true" in gradle
+    assert package_from_gradle(root) == "com.example.tipcalculator"
+    assert 'rootProject.name = "tip-calculator"' in (root / "settings.gradle.kts").read_text()
+    strings = ET.parse(root / "app/src/main/res/values/strings.xml").getroot()
+    assert strings.find("string[@name='app_name']").text == "Tip Calculator"
+    assert "testTagsAsResourceId = true" in activity.read_text()
+    agents = (root / "AGENTS.md").read_text()
+    assert "Jetpack Compose" in agents and "testTag" in agents and "minorApiLevel = 2" in agents
+    assert "XML layouts), no libraries" not in agents
+    assert "com.example.hello" not in "".join(
+        f.read_text() for f in root.rglob("*") if f.is_file() and f.suffix in newproject.TEXT_SUFFIXES)
+
+
+def test_java_project_notes_have_no_compose_section(home):
+    agents = (create(home, "Weather").path / "AGENTS.md").read_text()
+    assert "Testing a Compose app" not in agents and "XML layouts" in agents
+
+
+def test_unknown_template_and_kotlin_keywords(home):
+    with pytest.raises(ProjectError, match="Unknown template"):
+        create(home, "x", template="flutter")
+    assert create(home, "fun", template="compose").package == "com.example.appfun"

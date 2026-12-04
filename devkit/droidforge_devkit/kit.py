@@ -203,9 +203,10 @@ class DevKit:
         return app_info(project, self.run, self.cfg.aapt)
 
     # -- actions --------------------------------------------------------------
-    def new_project(self, name: str, package: str | None = None, folder: str | None = None) -> str:
-        """Start a new app from droidforge's template. Afterwards the other actions work on it."""
-        created = newproject.create(self.cfg.templates_dir, name, self.cwd, self.run, package, folder)
+    def new_project(self, name: str, package: str | None = None, folder: str | None = None,
+                    template: str | None = None) -> str:
+        """Start a new app from one of droidforge's templates. Afterwards the other actions work on it."""
+        created = newproject.create(self.cfg.templates_dir, name, self.cwd, self.run, package, folder, template)
         self.cwd = created.path
         return created.summary()
 
