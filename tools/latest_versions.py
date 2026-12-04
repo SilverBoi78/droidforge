@@ -18,6 +18,7 @@ import sys
 import urllib.request
 import xml.etree.ElementTree as ET
 import zipfile
+from pathlib import Path
 from typing import Callable
 
 GOOGLE_MAVEN = "https://dl.google.com/dl/android/maven2"
@@ -141,6 +142,29 @@ def min_compile_sdk(group: str, artifact: str, version: str, get: Fetch = fetch)
         m = re.search(r"^minCompileSdk=(\d+)", props, re.M)
         return int(m.group(1)) if m else None
     return None
+
+
+def agp_default_build_tools(agp_version: str, get: Fetch = fetch) -> str | None:
+    """The build-tools version an AGP release uses when a project doesn't set buildToolsVersion
+    (DEFAULT_BUILD_TOOLS_REVISION in com/android/builder/core/ToolsRevisionUtils)."""
+    url = f"{GOOGLE_MAVEN}/com/android/tools/build/builder/{agp_version}/builder-{agp_version}.jar"
+    with zipfile.ZipFile(io.BytesIO(get(url))) as z:
+        try:
+            data = z.read("com/android/builder/core/ToolsRevisionUtils.class")
+        except KeyError:
+            return None
+    versions = re.findall(rb"(?<![\d.])(\d+\.\d+\.\d+)(?![\d.])", data)
+    return max((v.decode() for v in versions), key=vkey) if versions else None
+
+
+def read_env(path: Path) -> dict[str, str]:
+    """KEY="value" lines of a shell env file such as scripts/versions.env."""
+    out = {}
+    for line in path.read_text().splitlines():
+        m = re.match(r'^([A-Z][A-Z0-9_]*)=(?:"([^"]*)"|(\S*))', line)
+        if m:
+            out[m.group(1)] = m.group(2) if m.group(2) is not None else m.group(3)
+    return out
 
 
 def newest_fitting(candidates: list[str], fits: Callable[[str], bool], limit: int = 15) -> str | None:

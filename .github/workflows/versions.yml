@@ -1,0 +1,54 @@
+name: Version check
+
+# Every Monday: compare droidforge's pinned versions (scripts/versions.env) with the newest
+# stable Android SDK, Android Gradle Plugin, Gradle, Kotlin and Compose. If something is
+# newer, open (or update) one issue labelled "versions"; when droidforge catches up, close it.
+# Nothing is upgraded automatically: each bump is tried on a device first (tools/sdk-probe.sh).
+
+on:
+  schedule:
+    - cron: "17 6 * * 1"   # Mondays, 06:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - name: Compare pins with the newest releases
+        id: check
+        run: |
+          set +e
+          python3 tools/check_versions.py --markdown "$RUNNER_TEMP/report.md"
+          code=$?
+          set -e
+          case $code in
+            0) echo "newer=false" >>"$GITHUB_OUTPUT" ;;
+            10) echo "newer=true" >>"$GITHUB_OUTPUT" ;;
+            *) exit "$code" ;;
+          esac
+      - name: Open, update or close the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NEWER: ${{ steps.check.outputs.newer }}
+        run: |
+          title="Newer Android build versions are available"
+          num=$(gh issue list --label versions --state open --json number --jq '.[0].number // empty')
+          if [[ $NEWER == true ]]; then
+            gh label create versions --color 0E8A16 \
+              --description "droidforge's pinned versions are behind" 2>/dev/null || true
+            if [[ -n $num ]]; then
+              gh issue edit "$num" --body-file "$RUNNER_TEMP/report.md"
+            else
+              gh issue create --title "$title" --label versions --body-file "$RUNNER_TEMP/report.md"
+            fi
+          elif [[ -n $num ]]; then
+            gh issue close "$num" --comment "droidforge's pins are current again ($(date -u +%F))."
+          fi

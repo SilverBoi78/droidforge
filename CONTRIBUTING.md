@@ -46,7 +46,10 @@ decisions. §5 there maps the repo.
   happened and what to do next, without jargon. Errors in the dev kit are written for the coding
   agent, so they say exactly what to ask the user.
 - **Pinned versions live in one place:** [scripts/versions.env](scripts/versions.env). Don't
-  hard-code versions elsewhere. The shell tests check that the template agrees with it.
+  hard-code versions elsewhere. The shell tests check that the templates agree with it. A
+  weekly GitHub Actions job (`tools/check_versions.py`) opens an issue labelled `versions` when
+  something newer comes out. Upgrade only after `bash tools/sdk-probe.sh` passes on a device;
+  the issue lists the steps.
 - **Official sources only:** Termux, Debian, Google (`dl.google.com`), Gradle, PyPI, Anthropic.
   Verify checksums where they're published.
 - **Never accept the Android SDK license for the user** (no `yes |`).

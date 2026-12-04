@@ -196,3 +196,51 @@ def test_pinned_stack_adds_compose_when_pinned(tmp_path):
                  'COMPOSE_BOM_VERSION="2026.12.00"\nACTIVITY_COMPOSE_VERSION="1.13.0"\n')
     stack = probe.pinned_stack(probe.read_versions_env(f))
     assert stack.apps == ("java", "compose") and stack.builtin_kotlin and stack.compose_bom == "2026.12.00"
+
+
+# --- check_versions.py --------------------------------------------------------
+import check_versions as cv  # noqa: E402
+
+
+def builder_jar(*versions):
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        z.writestr("com/android/builder/core/ToolsRevisionUtils.class",
+                   b"\xca\xfe" + b"".join(b"\x01\x00\x06" + v.encode() for v in versions) + b"x1.2")
+    return buf.getvalue()
+
+
+def test_agp_default_build_tools_reads_builder_jar():
+    get = fake_web({f"{G}/com/android/tools/build/builder/9.5.3/builder-9.5.3.jar": builder_jar("36.0.0")})
+    assert lv.agp_default_build_tools("9.5.3", get) == "36.0.0"
+
+
+def web_with(agp="9.5.3", gradle="9.9.3", bom="2026.12.00", kotlin="2.5.0", activity="1.13.0", platform="37.2"):
+    sdk = SDK_XML.replace(b"android-37.2\"", f"android-{platform}\"".encode())
+    return fake_web({
+        lv.SDK_REPOSITORY: sdk,
+        f"{G}/com/android/tools/build/gradle/maven-metadata.xml": metadata("8.13.2", agp, "9.9.0-alpha01"),
+        f"{G}/com/android/tools/build/builder/{agp}/builder-{agp}.jar": builder_jar("36.0.0"),
+        f"{lv.GRADLE_VERSIONS}/current": json.dumps({"version": gradle, "checksum": "x"}).encode(),
+        f"{G}/androidx/compose/compose-bom/maven-metadata.xml": metadata("2026.06.01", bom),
+        f"{G}/androidx/activity/activity-compose/maven-metadata.xml": metadata(activity),
+        f"{lv.MAVEN_CENTRAL}/org/jetbrains/kotlin/kotlin-gradle-plugin/maven-metadata.xml": metadata(kotlin),
+    })
+
+
+def test_check_versions_current_and_newer():
+    env = lv.read_env(cv.VERSIONS_ENV)  # the real pins
+    assert not any(r.newer for r in cv.compare(env, web_with()))  # today's pins = today's newest
+    rows = {r.name: r for r in cv.compare(env, web_with(agp="9.6.0", platform="38"))}
+    assert rows["Android Gradle Plugin"].newer and rows["Android SDK platform"].newer
+    assert rows["Android SDK platform"].newest == "38" and not rows["Gradle"].newer
+    md = cv.markdown_report(list(rows.values()), "2027-01-04")
+    assert md.startswith(cv.MARKER) and "| Android Gradle Plugin | 9.5.3 | **9.6.0** ⬆️ |" in md
+    assert "| Gradle | 9.9.3 | 9.9.3 |" in md and "tools/sdk-probe.sh" in md
+
+
+def test_check_versions_survives_a_failed_lookup(tmp_path):
+    env = lv.read_env(cv.VERSIONS_ENV)
+    rows = cv.compare(env, fake_web({}))  # everything 404s
+    assert all(r.newest is None and not r.newer for r in rows)
+    assert "couldn't check" in cv.markdown_report(rows, "2027-01-04")

@@ -552,3 +552,9 @@ Possible dev kit support: a `build_release` tool and a guide to creating and bac
   - `--java` / `template="java"` keeps the Java template.
   - setup's sample build stays on the Java template: it's a quick check of the toolchain and doesn't download Compose.
   - Next: weekly version tracking (`tools/check_versions.py` + a GitHub Actions job).
+- **2026-12-04 — Version tracking added.**
+  - `tools/check_versions.py` (stdlib) compares `versions.env` with `latest_versions.py`: SDK platform including the minor level, AGP, Gradle, the newest AGP's default build-tools (read from its `builder` jar), Kotlin, Compose BOM and activity-compose.
+  - Exit codes: 0 = current, 10 = newer exists, 1 = couldn't check. A single failed lookup shows as "couldn't check" instead of failing the whole run.
+  - `.github/workflows/versions.yml` runs Mondays at 06:17 UTC and on demand. When something is newer, it opens or edits the one open issue labelled `versions`; when droidforge catches up, it closes it.
+  - It never upgrades anything: every bump goes through the probe on a device first.
+  - `read_env` moved to `latest_versions.py`; the probe uses it.

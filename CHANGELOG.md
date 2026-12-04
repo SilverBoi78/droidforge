@@ -5,6 +5,10 @@ All notable changes to droidforge are listed here.
 ## Unreleased
 
 ### Added
+- Version tracking: `tools/check_versions.py` compares `scripts/versions.env` with the newest
+  stable Android SDK, AGP (and its default build tools), Gradle, Kotlin, Compose BOM and
+  activity-compose. A weekly GitHub Actions job opens or updates one issue (label `versions`)
+  when something is newer, with the upgrade steps, and closes it when droidforge catches up.
 - M7 (verified on the Tab S9): a Kotlin + Jetpack Compose template (`templates/compose-kotlin`),
   now the **default** for `droidforge-devkit new` and the `new_project` tool. Java with XML
   layouts stays available with `--java` (tool: `template="java"`).

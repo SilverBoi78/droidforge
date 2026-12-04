@@ -83,13 +83,7 @@ VERSIONS_ENV = Path(__file__).resolve().parent.parent / "scripts/versions.env"
 
 
 def read_versions_env(path: Path = VERSIONS_ENV) -> dict[str, str]:
-    """KEY="value" lines of scripts/versions.env (it's plain shell)."""
-    out = {}
-    for line in path.read_text().splitlines():
-        m = re.match(r'^([A-Z][A-Z0-9_]*)=(?:"([^"]*)"|(\S*))', line)
-        if m:
-            out[m.group(1)] = m.group(2) if m.group(2) is not None else m.group(3)
-    return out
+    return lv.read_env(path)
 
 
 def pinned_stack(env: dict[str, str]) -> Stack:
