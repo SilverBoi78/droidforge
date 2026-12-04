@@ -1,11 +1,12 @@
 # hello-java template
 
 The smallest Android app that builds on an ARM Android device: one screen that says hello.
-`droidforge-devkit new` copies it for every new app.
+`droidforge-devkit new NAME --java` copies it (new apps are Compose by default). `setup.sh`
+builds it as the sample app, a quick check that the toolchain works.
 
 | Choice | Why |
 |---|---|
-| Java only, no Kotlin | Fewer downloads and a faster build. A Kotlin + Compose template is planned. |
+| Java only, no Kotlin | Fewer downloads and a faster build. Kotlin + Compose is `templates/compose-kotlin`. |
 | No AndroidX libraries | No extra dependencies. The theme is the built-in `Theme.Material.Light`. |
 | `compileSdk` 37.2, `targetSdk` 37 | The newest Android (17). 37.2 is a "minor" SDK level, written as `release(37) { minorApiLevel = 2 }`. |
 | Android Gradle Plugin 9.5.3, Gradle 9.9.3 | The newest versions, verified on a Galaxy Tab S9 with `tools/sdk-probe.sh`. |

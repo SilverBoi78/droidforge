@@ -181,7 +181,7 @@ Termux source/version · arch · Wi-Fi + Wireless debugging reachable · ADB con
 4. **M4:** `ui_tree`, `tap`/`type`. End-to-end demo: user says "make me a tip calculator" and the agent builds, installs, checks and fixes it on its own.
 5. **M5:** `doctor.sh`, README polish with screenshots, troubleshooting doc, make the repo public.
 6. **M6:** newer Android SDK (36, ideally 37), with an ARM aapt2 that can handle it. See §13. Step 1 ✅ (probe on the Tab S9); step 2 ✅ (verified on the Tab S9, 2026-12-04).
-7. **M7:** Kotlin + Jetpack Compose template (`droidforge-devkit new NAME --compose`). See §13. Written, to verify on the device.
+7. **M7:** Kotlin + Jetpack Compose template (`droidforge-devkit new NAME --compose`). See §13. ✅ Verified on the Tab S9 (2026-12-04); Compose is now the default for `new`.
 8. **Later:** release builds for Google Play (signed AAB); web-app template; Flutter; an AVF path for devices that support Android's Linux Terminal (Pixels, Galaxy Tab S11, Exynos Galaxys), which needs no proot.
 
 ## 10. Development workflow (laptop ↔ tablet)
@@ -546,3 +546,9 @@ Possible dev kit support: a `build_release` tool and a guide to creating and bac
     - `AGENTS.md` = shared limits + per-template notes. The Compose notes cover the BOM, keeping in-process Kotlin, test tags, contentDescription, tapping fields before typing, and animations.
   - **The default stays Java** until Compose is verified on the device. Then decide with the user (plan §13.4).
   - **To verify on the Tab S9:** `droidforge-devkit new NAME --compose`, then build/install/launch; `ui_tree` shows `id=tap_button`; tap by text and by id; light and dark mode; first and later build times.
+- **2026-12-04 — M7 verified on the Tab S9; Compose is the default.**
+  - On the device: `new --compose` built, opened, tapped, and followed dark mode.
+  - The user chose Compose as the default for `new` and `new_project`. It's Google's current way to build Android UIs, and what most examples and agents expect.
+  - `--java` / `template="java"` keeps the Java template.
+  - setup's sample build stays on the Java template: it's a quick check of the toolchain and doesn't download Compose.
+  - Next: weekly version tracking (`tools/check_versions.py` + a GitHub Actions job).

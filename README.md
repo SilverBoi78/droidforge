@@ -70,8 +70,9 @@ mirrors Android CLI's command names where it makes sense.
    it, take screenshots and read the error logs, and fixes what goes wrong.
 
    `droidforge-devkit new` starts each app from a small template that's known to build on the
-   device, with its own name and app id, so apps don't replace each other. It's Java with
-   classic layouts by default; add `--compose` for Kotlin with Jetpack Compose. It also writes notes
+   device, with its own name and app id, so apps don't replace each other. Apps are Kotlin with
+   Jetpack Compose (Material 3, light and dark mode); add `--java` for Java with classic
+   layouts instead. It also writes notes
    for the agent (`AGENTS.md`) about what this setup can and can't do. You can also start
    `claude` in an empty folder and say "make me an app that…": it creates the project itself.
 
@@ -104,8 +105,8 @@ nothing, and says how to fix each problem. More in [docs/troubleshooting.md](doc
 | `docs/troubleshooting.md` | Common problems and how to fix them | ✅ |
 | `docs/other-agents.md` | Using the dev kit with Codex, Gemini CLI, opencode | ✅ (only Claude Code tested) |
 | `scripts/versions.env` | Every pinned version, URL and checksum in one place | ✅ |
-| `templates/hello-java/` | Smallest app that builds on ARM (Java, XML layouts) | ✅ |
-| `templates/compose-kotlin/` | The same in Kotlin with Jetpack Compose (`new --compose`) | 🧪 |
+| `templates/compose-kotlin/` | New apps: Kotlin + Jetpack Compose (default for `new`) | ✅ |
+| `templates/hello-java/` | Smallest app that builds on ARM (Java, XML layouts; `new --java`) | ✅ |
 | `setup.sh`, `scripts/*.sh` | One-command setup, safe to re-run | ✅ |
 | `tests/run-shell-tests.sh` | Tests for the setup scripts; run on any computer, no device needed | ✅ |
 | `devkit/` | MCP server with the agent's build/test tools ([details](devkit/README.md)) | ✅ |

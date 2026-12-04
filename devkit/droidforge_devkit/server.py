@@ -19,8 +19,8 @@ Tools for building and testing an Android app on the Android device you are runn
 the current folder.
 
 No project yet? `new_project` starts one from droidforge's templates (known to build here),
-with its own app id: Java with XML layouts, or Kotlin with Jetpack Compose
-(template="compose"). Read its AGENTS.md: it lists the limits of this on-device setup.
+with its own app id: Kotlin with Jetpack Compose (the default), or Java with XML layouts
+(template="java"). Read its AGENTS.md: it lists the limits of this on-device setup.
 
 Loop: build → install → launch → screenshot and/or logs → fix the code → repeat.
 - `build` returns only the errors (file:line), not the whole Gradle log.
@@ -98,10 +98,10 @@ def create_server(kit: DevKit | None = None) -> MCPServer:
                   "otherwise a new folder named after the app inside it."),
         ] = None,
         template: Annotated[
-            Literal["java", "compose"],
-            Field(description="'java': Java with classic XML layouts (default). "
-                  "'compose': Kotlin with Jetpack Compose and Material 3."),
-        ] = "java",
+            Literal["compose", "java"],
+            Field(description="'compose': Kotlin with Jetpack Compose and Material 3 (default). "
+                  "'java': Java with classic XML layouts."),
+        ] = "compose",
     ) -> str:
         """Start a new Android app from one of droidforge's templates: a one-screen app that is known
         to build on this device, with its own name and app id, plus AGENTS.md describing this

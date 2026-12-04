@@ -28,7 +28,7 @@ def home(tmp_path):
 
 
 def test_new_project_gets_its_own_name_and_id(home):
-    p = create(home, "tip-calculator")
+    p = create(home, "tip-calculator", template="java")
     root = home / "tip-calculator"
     assert p.path == root.resolve() and p.label == "Tip Calculator"
     assert p.package == "com.example.tipcalculator"
@@ -78,7 +78,7 @@ def test_names_with_quotes_and_odd_starts(home):
 def test_custom_package_and_folder(home):
     p = create(home, "tip", package="dev.silver.tips", folder="apps/tips")
     assert p.path == (home / "apps/tips").resolve()
-    assert (p.path / "app/src/main/java/dev/silver/tips/MainActivity.java").is_file()
+    assert (p.path / "app/src/main/kotlin/dev/silver/tips/MainActivity.kt").is_file()
     for bad in ("Tips", "com.example.new", "tips", "com..x", "com.example.tip-calc"):
         with pytest.raises(ProjectError, match="valid app id"):
             create(home, "x", package=bad)
@@ -116,7 +116,7 @@ def test_kit_switches_to_the_new_project(home, runner):
 
 
 def test_compose_project(home):
-    p = create(home, "tip-calculator", template="compose")
+    p = create(home, "tip-calculator")  # Compose is the default
     root = p.path
     kotlin = root / "app/src/main/kotlin"
     activity = kotlin / "com/example/tipcalculator/MainActivity.kt"
@@ -138,7 +138,7 @@ def test_compose_project(home):
 
 
 def test_java_project_notes_have_no_compose_section(home):
-    agents = (create(home, "Weather").path / "AGENTS.md").read_text()
+    agents = (create(home, "Weather", template="java").path / "AGENTS.md").read_text()
     assert "Testing a Compose app" not in agents and "XML layouts" in agents
 
 

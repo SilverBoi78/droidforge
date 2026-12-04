@@ -1,8 +1,8 @@
 """Starting a new app: `droidforge-devkit new NAME` and the `new_project` tool.
 
 A new project is a copy of a template (known to build on ARM with the SDK setup.sh
-installed): templates/hello-java (Java, XML layouts) or templates/compose-kotlin
-(Kotlin, Jetpack Compose). It gets its own name and app id, plus notes for the coding
+installed): templates/compose-kotlin (Kotlin, Jetpack Compose; the default) or
+templates/hello-java (Java, XML layouts). It gets its own name and app id, plus notes for the coding
 agent (AGENTS.md, CLAUDE.md) about what this on-device setup can and can't do.
 Each app gets its own id, so apps don't replace each other on the device.
 """
@@ -19,7 +19,7 @@ from .project import ProjectError, find_project
 from .runner import Runner
 
 TEMPLATES = {"java": "hello-java", "compose": "compose-kotlin"}
-DEFAULT_TEMPLATE = "java"
+DEFAULT_TEMPLATE = "compose"  # verified on the Tab S9 (2026-12-04); Java with --java
 TEMPLATE_PACKAGE = "com.example.hello"
 TEXT_SUFFIXES = {".gradle", ".kts", ".java", ".kt", ".xml", ".properties"}
 PACKAGE_RE = re.compile(r"^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$")

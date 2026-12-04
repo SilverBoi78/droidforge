@@ -1,7 +1,9 @@
 # compose-kotlin template
 
 A one-screen Android app in Kotlin with Jetpack Compose and Material 3, made to build on an
-ARM Android device. `droidforge-devkit new NAME --compose` copies it.
+ARM Android device. `droidforge-devkit new NAME` copies it (it's the default; `--java` uses
+`templates/hello-java` instead). Verified on a Galaxy Tab S9: builds, opens, tap by text and by
+test tag, light and dark mode.
 
 | Choice | Why |
 |---|---|

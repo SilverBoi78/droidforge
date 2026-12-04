@@ -38,9 +38,9 @@ If an input makes the app crash, the reply says so and includes the crash.
 ## New apps
 
 `droidforge-devkit new NAME` (or the `new_project` tool) copies a template that's known to
-build on the device, and makes it a new app. `templates/hello-java` (Java, classic XML
-layouts) is the default; `--compose` (tool: `template="compose"`) uses
-`templates/compose-kotlin` (Kotlin, Jetpack Compose, Material 3). Each new app gets:
+build on the device, and makes it a new app. `templates/compose-kotlin` (Kotlin, Jetpack
+Compose, Material 3) is the default; `--java` (tool: `template="java"`) uses
+`templates/hello-java` (Java, classic XML layouts). Each new app gets:
 
 - its own **app id** (`com.example.tipcalculator`, or `--package com.you.tips`) and Java package
   folder, so apps don't replace each other on the device;
@@ -85,7 +85,7 @@ The same actions work without MCP, for people and for agents without MCP support
 
 ```sh
 droidforge-devkit new tip-calculator   # start a new app in ~/tip-calculator (run from ~)
-droidforge-devkit new tip-calculator --compose   # the same in Kotlin + Jetpack Compose
+droidforge-devkit new tip-calculator --java   # the same in Java with XML layouts
 droidforge-devkit check        # is everything working? (adb, device, aapt, SDK)
 droidforge-devkit status
 droidforge-devkit build        # or: build clean

@@ -65,8 +65,11 @@ def main(argv: list[str] | None = None) -> int:
     n.add_argument("name", nargs="+", help="the app's name, e.g. tip-calculator or \"Tip Calculator\"")
     n.add_argument("--package", help="app id, e.g. com.yourname.tipcalculator (default: from the name)")
     n.add_argument("--folder", help="where to create it (default: a new folder named after the app)")
-    n.add_argument("--compose", dest="template", action="store_const", const="compose", default="java",
-                   help="Kotlin + Jetpack Compose instead of Java with XML layouts")
+    kind = n.add_mutually_exclusive_group()
+    kind.add_argument("--compose", dest="template", action="store_const", const="compose",
+                      help="Kotlin + Jetpack Compose (the default)")
+    kind.add_argument("--java", dest="template", action="store_const", const="java",
+                      help="Java with classic XML layouts instead of Compose")
     sub.add_parser("status", help="device status")
     b = sub.add_parser("build", help="build the app")
     b.add_argument("task", nargs="?", default="assembleDebug")
