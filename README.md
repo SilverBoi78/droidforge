@@ -106,7 +106,7 @@ nothing, and says how to fix each problem. More in [docs/troubleshooting.md](doc
 | `setup.sh`, `scripts/*.sh` | One-command setup, safe to re-run | ✅ |
 | `tests/run-shell-tests.sh` | Tests for the setup scripts; run on any computer, no device needed | ✅ |
 | `devkit/` | MCP server with the agent's build/test tools ([details](devkit/README.md)) | ✅ |
-| `doctor.sh` | Checks your setup and explains how to fix problems | ✅ written, testing on device |
+| `doctor.sh` | Checks your setup and explains how to fix problems | ✅ |
 
 ## Tested devices
 
