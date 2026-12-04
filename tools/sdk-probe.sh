@@ -65,7 +65,14 @@ probe_main() {
 
   if [[ -f $DEBIAN_ROOTFS/root/droidforge-sdk-probe.txt ]]; then
     cp "$DEBIAN_ROOTFS/root/droidforge-sdk-probe.txt" "$HOME/droidforge-sdk-probe.txt"
-    ok "Result saved to ~/droidforge-sdk-probe.txt. Share it, or paste it to Claude."
+    ok "Result saved to ~/droidforge-sdk-probe.txt"
+    if [[ -d $HOME/storage/downloads ]]; then
+      cp "$HOME/droidforge-sdk-probe.txt" "$HOME/storage/downloads/" &&
+        ok "Also copied to your Downloads folder, to share it from there."
+    else
+      say "To also get it in your Downloads folder: run termux-setup-storage once (tap Allow),"
+      say "then: cp ~/droidforge-sdk-probe.txt ~/storage/downloads/"
+    fi
   fi
   return "$status"
 }

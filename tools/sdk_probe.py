@@ -59,9 +59,15 @@ class Stack:
     activity_compose: str = ""
     builtin_kotlin: bool = False  # AGP 9+ compiles Kotlin itself
     apps: tuple = ("java", "compose")
+    api_minor: int = 0  # Google's minor API levels (37.1, 37.2); new Compose needs them
+
+    @property
+    def compile_sdk(self) -> str:
+        return f"{self.api}.{self.api_minor}" if self.api_minor else str(self.api)
 
     def describe(self) -> str:
-        parts = [f"compileSdk/targetSdk {self.api}", f"AGP {self.agp}", f"Gradle {self.gradle}"]
+        parts = [f"compileSdk {self.compile_sdk}, targetSdk {self.api}", f"AGP {self.agp}",
+                 f"Gradle {self.gradle}"]
         if self.kotlin:
             parts.append(f"Kotlin {self.kotlin}")
         if self.compose_bom:
@@ -84,7 +90,8 @@ def resolve_stacks(wanted: list[str], say=print) -> list[Stack]:
             "latest", f"Newest (API {sdk['api']})", sdk["api"], agp, g["version"], g["sha256"],
             kotlin, boms[0], lv.newest(lv.maven_versions(lv.GOOGLE_MAVEN, "androidx.activity",
                                                          "activity-compose")),
-            builtin_kotlin=lv.vkey(agp) >= (9,)))
+            builtin_kotlin=lv.vkey(agp) >= (9,),
+            api_minor=int(sdk["platform"].split(".")[1]) if "." in sdk["platform"] else 0))
     if "agp8" in wanted:
         say("Looking up the newest AGP 8 versions for API 36 (this downloads a few library files)...")
         agp = lv.agp(prefix="8.")
@@ -157,6 +164,11 @@ dependencies {{
     implementation("androidx.activity:activity-compose:{stack.activity_compose}")
 }}
 """
+    if stack.api_minor:  # AGP 8.13+ DSL for minor API levels
+        compile_sdk = (f"    compileSdk {{\n        version = release({stack.api}) {{\n"
+                       f"            minorApiLevel = {stack.api_minor}\n        }}\n    }}")
+    else:
+        compile_sdk = f"    compileSdk = {stack.api}"
     (root / "app").mkdir()
     (root / "app/build.gradle.kts").write_text(f"""\
 plugins {{
@@ -164,7 +176,7 @@ plugins {{
 
 android {{
     namespace = "{package}"
-    compileSdk = {stack.api}
+{compile_sdk}
     defaultConfig {{
         applicationId = "{package}"
         minSdk = 26

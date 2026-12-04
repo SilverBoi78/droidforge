@@ -483,3 +483,14 @@ Possible dev kit support: a `build_release` tool and a guide to creating and bac
   - Laptop: 10 offline tests (fake web, generated projects), and a dry run that looks up live versions and writes the projects. Builds can only happen on the device (no Android SDK on the laptop).
   - **Keeping up with new versions (planned):** a weekly GitHub Actions job, `tools/check_versions.py`, compares `versions.env` with `latest_versions.py` and opens or updates an issue listing what's newer. It won't upgrade by itself: every bump needs the probe on a device first, because aapt2 compatibility can break. Do this once M6 has moved the pins; until then it would only report what we already know.
 
+
+- **2026-12-03 — First SDK probe run on the Tab S9 (Android 17, 10.9 GB RAM).**
+  - **Debian's aapt2 (2.19, Android 14) can't read android-36 or android-37.0.** Every build failed at `processDebugResources` with `LoadedArsc.cpp:94 RES_TABLE_TYPE_TYPE entry offsets overlap actual entry data`, then `failed to load include path .../android.jar`. The resource table format changed, so candidate 1 is out for new SDKs.
+  - **Termux's aapt2 (2.20-android-16.0.0_r4, `pkg install aapt2`) works when Debian calls it at `/data/data/com.termux/files/usr/bin/aapt2`**, with no wrapper or env.
+    - Newest stack, Java (API 37.0, AGP 9.5.3, Gradle 9.9.3): built in 24 s; opens; `ui_tree` sees the text.
+    - AGP 8 stack (API 36): Java built in 25 s; Compose (BOM 2026.06.01) built in 43 s, opens, `ui_tree` sees the text, and `tap --text` works on a Compose button.
+    - Today's stack (API 34, AGP 8.5.2): Java built in 41 s and opens. So **one aapt2 (Termux's) can serve old and new projects.**
+    - Peak memory 1.1–2.1 GB. These times are after the downloads.
+  - **The newest Compose failed on both aapt2s** at `checkDebugAarMetadata`: `androidx.compose.foundation:foundation-android:1.13.1` needs compileSdk **37.1** or later. That's a minor API level, and the probe asked for plain 37. The probe now uses the newest minor level from Google's SDK repository (37.2) with AGP's `compileSdk { version = release(37) { minorApiLevel = 2 } }` (syntax from developer.android.com/about/versions/16/qpr2/setup-sdk). `targetSdk` stays 37.
+    - Still unknown: whether Termux's Android-16 aapt2 reads android-37.2's `android.jar`. Re-run `bash tools/sdk-probe.sh --stacks latest --aapt2 termux`.
+  - Sharing the report: `termux-open --send` shared it as the wrong file type ("apk"), and `~/storage` didn't exist because `termux-setup-storage` had never run. The wrapper now also copies the report to Downloads when `~/storage` exists, and otherwise says how.

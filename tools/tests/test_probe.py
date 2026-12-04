@@ -109,7 +109,7 @@ def test_min_compile_sdk_falls_back_to_plain_artifact():
 
 
 LATEST = probe.Stack("latest", "Newest", 37, "9.5.3", "9.9.3", "abc", "2.5.0", "2026.12.00", "1.13.0",
-                     builtin_kotlin=True)
+                     builtin_kotlin=True, api_minor=2)
 AGP8 = probe.Stack("agp8", "Fallback", 36, "8.13.2", "8.14.8", "def", "2.5.0", "2026.06.01", "1.13.0")
 
 
@@ -131,7 +131,9 @@ def test_compose_project_on_agp9_uses_builtin_kotlin(tmp_path, template):
     assert 'version "9.5.3"' in root_build
     assert "org.jetbrains.kotlin.android" not in root_build + app  # AGP 9 compiles Kotlin itself
     assert 'id("org.jetbrains.kotlin.plugin.compose") version "2.5.0"' in root_build
-    assert "compileSdk = 37" in app and "targetSdk = 37" in app
+    # Minor API level (37.2): new Compose needs it; targetSdk stays a whole number.
+    assert "version = release(37) {\n            minorApiLevel = 2\n        }" in app
+    assert "targetSdk = 37" in app
     assert 'platform("androidx.compose:compose-bom:2026.12.00")' in app
     assert "buildFeatures { compose = true }" in app
     src = root / "app/src/main/kotlin/com/droidforge/probe/latest/compose/debian/MainActivity.kt"
@@ -146,6 +148,7 @@ def test_compose_project_on_agp8_applies_kotlin_plugin(tmp_path, template):
     probe.write_project(root, AGP8, "compose", "com.droidforge.probe.agp8.compose.debian")
     app = (root / "app/build.gradle.kts").read_text()
     assert 'id("org.jetbrains.kotlin.android")' in app
+    assert "compileSdk = 36" in app
     assert "JvmTarget.JVM_17" in app
 
 
