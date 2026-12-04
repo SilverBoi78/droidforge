@@ -297,5 +297,11 @@ Termux, proot-distro (Termux team), Debian's Android tools packagers (aapt/aapt2
   - It writes **`AGENTS.md`** with this setup's limits: SDK 34 only, keep AGP 8.5.2 and the Gradle 8.7 wrapper, don't set the aapt2 override in the project, libraries need internet on first build. **`CLAUDE.md`** imports it with `@AGENTS.md`. This is the main quality lever: without it, agents tend to "upgrade" to versions that aren't installed. It also writes a `.gitignore`, and runs `git init` plus a first commit when git has an identity. It never invents one.
   - Location: an empty current folder (hidden files ignored) becomes the project; otherwise `./<slug>`. It refuses non-empty targets and creating inside another project. After `new_project`, the MCP server's tools work on the new project.
   - Started from a template rather than generated from scratch: Gradle's wrapper includes a binary jar that an agent can't write, and the versions must match what setup installed.
-  - TODO(verify-on-device): build a project made by `new` on the Tab S9.
+  - Verified on the Tab S9 the same day: see the next entry.
   - Later, maybe: a Kotlin (+ Compose) template, chosen with `new --kotlin`.
+
+- **2026-12-03 — M4 demo on the Tab S9: works.** The user: "Worked amazing. Got the app running, it was switching between the app and the terminal taking screenshots, and commited everything."
+  - A project made by `droidforge-devkit new` builds on the device, and Claude Code ran the full loop on it: build, install, launch, screenshots, and its own git commits.
+  - Bringing the app to the front for screenshots works on Android 17.
+  - Still to confirm, from `~/.local/state/droidforge/devkit.log`: whether the agent used `ui_tree`/`tap`/`type_text`, and why Termux came back after actions on a tablet. In `auto` mode that only happens when the dev kit thinks it's a phone. Possible causes: the user switched back by hand, the setting was `on`, or the phone/tablet detection is wrong.
+  - Checklist steps 2–5 haven't been reported separately yet.

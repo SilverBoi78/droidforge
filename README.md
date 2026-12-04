@@ -2,9 +2,10 @@
 
 **Build Android apps on your Android device, with a coding agent doing the work.**
 
-> Status: early work in progress (milestone M4). On a Galaxy Tab S9, `setup.sh` works and Claude
-> Code builds, installs, opens and screenshots apps on its own. Tapping and typing in the app
-> (M4) are written but haven't been tested on a device yet. See [the plan](docs/PLAN.md).
+> Status: early work in progress (milestone M4). On a Galaxy Tab S9, `setup.sh` works, and Claude
+> Code builds, installs, opens and screenshots a new app made with `droidforge-devkit new`, all on
+> its own. Tapping and typing in the app are still being checked on the device. See
+> [the plan](docs/PLAN.md).
 
 droidforge turns a recent ARM64 Android phone or tablet into a full app-development
 machine. A coding agent (Claude Code first; Codex, Gemini CLI, opencode and others later) can
