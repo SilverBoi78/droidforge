@@ -299,7 +299,11 @@ if [[ -f $REPO/doctor.sh ]]; then
   check "doctor.sh: Debian missing" grep -q "Debian isn't installed" <<<"$out"
   check "doctor.sh: summary" grep -q "problem(s) (marked ✗)" <<<"$out"
   out=$(PREFIX=/usr bash "$REPO/doctor.sh" 2>&1)
-  check "doctor.sh outside Termux says where to run it" grep -q "Run this in the Termux app" <<<"$out"
+  if [[ -f /etc/debian_version ]]; then  # e.g. Ubuntu in CI: it checks Debian's half only
+    check "doctor.sh on Debian checks Debian's half" grep -q "only Debian's half is checked" <<<"$out"
+  else
+    check "doctor.sh outside Termux says where to run it" grep -q "Run this in the Termux app" <<<"$out"
+  fi
 fi
 
 # --- 7. Shell and dev kit agree ------------------------------------------------

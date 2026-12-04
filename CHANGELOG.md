@@ -8,6 +8,8 @@ All notable changes to droidforge are listed here.
 - M5: `doctor.sh` checks the whole setup (device, ADB, phone settings, Debian, SDK, Gradle
   settings, dev kit, Claude Code) without changing anything, and says how to fix each problem.
 - `docs/troubleshooting.md` and `docs/other-agents.md` (Codex, Gemini CLI, opencode).
+- Screenshots in the README; `CONTRIBUTING.md`, `SECURITY.md`, issue and PR templates, and
+  GitHub Actions running the shell tests, ShellCheck and the dev kit tests.
 - M4 (verified on the Tab S9): dev kit tools to use the app like a person: `ui_tree` (what's on screen, with positions),
   `tap` (by text or position), `swipe`, `type_text`, `key`, plus `stop` and `uninstall`.
   Taps and typing only go to the project's own app.

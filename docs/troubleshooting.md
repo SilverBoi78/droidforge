@@ -139,6 +139,16 @@ also helps.
 `type_text` can only type plain ASCII (English letters, digits, punctuation). That's a limit of
 Android's `input text` command. Emoji and accented letters don't work.
 
+### On a tablet, the app opens full screen instead of next to Termux
+
+That's expected: droidforge opens the app the normal way and doesn't arrange windows. Put the
+two side by side yourself: open Recents, tap the app's icon at the top of its card, and choose
+split screen (the menu's wording differs by brand). When the agent opens the app again
+without restarting it, it stays where you put it.
+
+A restart (`launch`, which by default starts the app fresh) may open it full screen again.
+Then put it back the same way.
+
 ### On a phone, the app keeps disappearing
 
 That's on purpose: on phones, droidforge switches back to Termux after every action, so you

@@ -8,8 +8,6 @@ Menu names below are from a **Samsung Galaxy Tab S9 (One UI 8, Android 16)**. Ot
 similar names, but the menus may be in different places. If you can't find something, use the
 search box at the top of the Settings app.
 
-> Screenshots: TODO, to be added in M5.
-
 ---
 
 ## Before you start: is this a security risk?

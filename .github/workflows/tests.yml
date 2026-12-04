@@ -1,0 +1,33 @@
+name: Tests
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  shell:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup script tests
+        run: bash tests/run-shell-tests.sh
+      - name: ShellCheck
+        run: shellcheck -x setup.sh doctor.sh scripts/*.sh tests/run-shell-tests.sh tests/fakes/adb
+
+  devkit:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: devkit
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install
+        run: pip install -e '.[test]'
+      - name: Dev kit tests
+        run: python -m pytest -q

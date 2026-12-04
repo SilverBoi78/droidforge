@@ -331,3 +331,15 @@ Termux, proot-distro (Termux team), Debian's Android tools packagers (aapt/aapt2
     - screenshots for the README and `manual-steps.md`, which need the user;
     - a final check of the repo and its history for anything private;
     - making the repo public, which needs the user's go-ahead.
+
+- **2026-12-03 — Split screen, screenshots, getting ready to go public.**
+  - The user noticed the app didn't open next to Termux; it opened full screen. Asked to fix that, the agent improvised with its own shell (raw `adb`): it first got full screen again, then a floating window on the right half (screenshot in the README). **That's the expected behaviour today.** The dev kit opens apps the normal way and never arranges windows, and the README says the user sets up split screen.
+    - Likely snag, TODO(verify-on-device): `launch` with restart (force-stop, then start) probably drops the app out of split screen. Bringing it to the front without a restart should keep it where it was.
+    - **Idea for later (not started; the user doesn't mind for now):** an opt-in such as `DROIDFORGE_WINDOW=split|float`, so `launch` opens the app next to Termux on tablets. It would use `am start --windowingMode` and launch bounds. It needs device experiments: support differs by Android version and brand (Samsung has its own pop-up view).
+  - Screenshots from the user are in `docs/images/`, scaled down and stripped of metadata: Claude Code next to the to-do app, the tip calculator, and the to-do app in dark mode. The raw files in the repo root are now git-ignored.
+  - Added for a public repo: `CONTRIBUTING.md`, `SECURITY.md` (private reporting), issue templates (bug, device report), a PR template, and GitHub Actions (shell tests, ShellCheck, pytest).
+  - **Steps to make the repo public** (the user said not yet):
+    1. Decide about the author email in the history. Every commit has the user's personal email. Either keep it, or rewrite it to GitHub's noreply address and force-push; every other clone then needs a fresh clone.
+    2. `gh repo edit SilverBoi78/droidforge --visibility public --accept-visibility-change-consequences`
+    3. Turn on private vulnerability reporting, which `SECURITY.md` relies on: `gh api -X PUT repos/SilverBoi78/droidforge/private-vulnerability-reporting`
+    4. Check that the README's images and links render on GitHub, and that the Actions run passes.

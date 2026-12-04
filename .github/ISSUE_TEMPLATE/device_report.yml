@@ -1,0 +1,39 @@
+name: Device report
+description: Tell us how droidforge went on your phone or tablet, whether it worked or not.
+labels: [device-report]
+body:
+  - type: input
+    id: device
+    attributes:
+      label: Device
+      description: Brand and model, e.g. Google Pixel 8, Xiaomi Redmi Note 13.
+    validations:
+      required: true
+  - type: dropdown
+    id: result
+    attributes:
+      label: How far did you get?
+      options:
+        - Everything works (setup, and the agent builds and tests apps)
+        - Setup works, but the dev kit/agent part has problems
+        - Setup stopped partway
+    validations:
+      required: true
+  - type: textarea
+    id: report
+    attributes:
+      label: Output of `bash scripts/termux-setup.sh report`
+      description: Run it in Termux, inside the droidforge folder. IP addresses and device IDs are removed automatically.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: doctor
+    attributes:
+      label: Output of `bash doctor.sh`
+      render: text
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything else?
+      description: Menus that were named differently, steps that were confusing, what you built.

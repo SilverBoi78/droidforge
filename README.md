@@ -2,9 +2,14 @@
 
 **Build Android apps on your Android device, with a coding agent doing the work.**
 
-> Status: early work in progress (M4 done, M5 next). On a Galaxy Tab S9, `setup.sh` works, and
-> Claude Code builds a new app, installs it, opens it, taps and types through test cases and
-> fixes what it finds, all on its own. Phones haven't been tried yet. See [the plan](docs/PLAN.md).
+> Status: early, but the whole loop works on a Galaxy Tab S9. Claude Code builds a new app,
+> installs it, opens it, taps and types through its own test cases, and fixes what it finds.
+> Phones and other tablets haven't been tested yet. See [the plan](docs/PLAN.md).
+
+![Claude Code in Termux on the left, the to-do app it just built on the right](docs/images/agent-and-app.jpg)
+
+*Claude Code (left) has just added dark mode to a to-do app and is checking it on the same tablet
+(right). The app was started with `droidforge-devkit new` and built from a couple of plain requests.*
 
 droidforge turns a recent ARM64 Android phone or tablet into a full app-development
 machine. A coding agent (Claude Code first; Codex, Gemini CLI, opencode and others later) can
@@ -20,7 +25,7 @@ No laptop and no emulator. The device you build on is also the device you test o
 
 - Anyone with a **64-bit ARM Android device running Android 11 or newer** who wants to build apps
   on it. About 6 GB free storage; 6 GB+ RAM recommended.
-- Reference device: Samsung Galaxy Tab S9 (Snapdragon, One UI 8 / Android 16).
+- Reference device: Samsung Galaxy Tab S9 (Snapdragon, One UI 8, Android 17).
 - You don't need to know Android development. The agent writes the code, and droidforge
   gives it reliable tools for building and testing.
 
@@ -70,7 +75,15 @@ mirrors Android CLI's command names where it makes sense.
 
    On a phone the app covers the whole screen, so after each step droidforge switches back to
    Termux for you; the app stays open in Recents. On a tablet, put Termux and the app side by
-   side (split screen) to watch both.
+   side to watch both: open Recents, tap the app's icon, and choose split screen. droidforge
+   doesn't arrange windows for you.
+
+Apps Claude Code made this way, each from one request and a few follow-ups:
+
+<p>
+  <img src="docs/images/tip-calculator.jpg" width="49%" alt="A tip calculator: bill amount, tip buttons from 10 to 25%, split between people, round up">
+  <img src="docs/images/todo-dark.jpg" width="49%" alt="A to-do list app in dark mode with filters and a progress bar">
+</p>
 
 After a reboot, Wireless debugging gets a new port. Reconnect with
 `bash scripts/termux-setup.sh adb` (in Termux, inside the `droidforge` folder).
@@ -106,12 +119,19 @@ Other devices should work; see the brand notes in
 `bash scripts/termux-setup.sh report` in Termux and share the output (IP addresses and device
 IDs are removed), whether it worked or not.
 
+## Contributing
+
+Bug reports, device reports and pull requests are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md).
+Most useful right now: trying droidforge on a phone or a non-Samsung device, and sharing the
+result of `bash scripts/termux-setup.sh report`.
+
 ## Security
 
 Wireless debugging gives powerful access to your device. Only turn it on when you're on
 Wi-Fi you trust, and turn it off when you're not developing. If a coding agent runs
 on its own (for example Claude Code's auto mode), it can control your device through ADB.
-The dev kit limits itself to your project's own app by default.
+The dev kit limits itself to your project's own app by default. To report a security problem,
+see [SECURITY.md](SECURITY.md).
 
 ## Credits
 

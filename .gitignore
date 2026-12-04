@@ -25,3 +25,7 @@ adbkey.pub
 *.keystore
 *.jks
 .env
+
+# Raw screenshots dropped into the repo folder (scaled copies go in docs/images/)
+/Screenshot_*.jpg
+/IMG_*.jpg
