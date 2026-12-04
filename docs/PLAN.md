@@ -339,7 +339,7 @@ Termux, proot-distro (Termux team), Debian's Android tools packagers (aapt/aapt2
   - Screenshots from the user are in `docs/images/`, scaled down and stripped of metadata: Claude Code next to the to-do app, the tip calculator, and the to-do app in dark mode. The raw files in the repo root are now git-ignored.
   - Added for a public repo: `CONTRIBUTING.md`, `SECURITY.md` (private reporting), issue templates (bug, device report), a PR template, and GitHub Actions (shell tests, ShellCheck, pytest).
   - **Steps to make the repo public** (the user said not yet):
-    1. Decide about the author email in the history. Every commit has the user's personal email. Either keep it, or rewrite it to GitHub's noreply address and force-push; every other clone then needs a fresh clone.
+    1. ~~Decide about the author email.~~ Done 2026-12-03 at the user's request. All history now uses the author name SilverBoi78 and GitHub's noreply address. GitHub kept the old commits reachable by their IDs after the force push, so the repo was recreated with the clean history. The old one was renamed `droidforge-old-delete-me`, and the user deletes it in the browser.
     2. `gh repo edit SilverBoi78/droidforge --visibility public --accept-visibility-change-consequences`
     3. Turn on private vulnerability reporting, which `SECURITY.md` relies on: `gh api -X PUT repos/SilverBoi78/droidforge/private-vulnerability-reporting`
     4. Check that the README's images and links render on GitHub, and that the Actions run passes.
