@@ -121,9 +121,8 @@ print_summary() {
   say ""
   say "After a reboot: turn on Wireless debugging, then run this in Termux:"
   say "  bash $DF_ROOT/scripts/termux-setup.sh adb"
-  say "Check the dev kit any time:"
-  say "  in Debian:  droidforge-devkit check"
-  say "  in Termux:  proot-distro login debian -- /root/.local/bin/droidforge-devkit check"
+  say "Something not working? Run this in Termux; it checks everything and says how to fix it:"
+  say "  bash $DF_ROOT/doctor.sh"
   say ""
   say "Turn off Wireless debugging when you're not developing."
 }

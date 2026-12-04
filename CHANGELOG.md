@@ -5,6 +5,9 @@ All notable changes to droidforge are listed here.
 ## Unreleased
 
 ### Added
+- M5: `doctor.sh` checks the whole setup (device, ADB, phone settings, Debian, SDK, Gradle
+  settings, dev kit, Claude Code) without changing anything, and says how to fix each problem.
+- `docs/troubleshooting.md` and `docs/other-agents.md` (Codex, Gemini CLI, opencode).
 - M4 (verified on the Tab S9): dev kit tools to use the app like a person: `ui_tree` (what's on screen, with positions),
   `tap` (by text or position), `swipe`, `type_text`, `key`, plus `stop` and `uninstall`.
   Taps and typing only go to the project's own app.
@@ -19,6 +22,8 @@ All notable changes to droidforge are listed here.
   in `docs/manual-steps.md`, and `bash scripts/termux-setup.sh report` for sharing results.
 
 ### Fixed
+- The battery check could miss that Termux is "Unrestricted" (a pipe closed early under
+  `pipefail`).
 - `logs` after Android closed the app in the background showed unrelated system lines; it now
   shows the log of the app's process from the last launch.
 - `launch` without restart no longer opens a second copy of the app's screen.

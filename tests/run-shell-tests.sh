@@ -4,6 +4,8 @@
 # replaced by small fakes in tests/fakes/.
 #
 #   bash tests/run-shell-tests.sh
+# Fakes and `bash -c` snippets are single-quoted on purpose; `got` is set by ask_value.
+# shellcheck disable=SC2016,SC2154,SC2031
 set -uo pipefail
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -27,7 +29,7 @@ export DROIDFORGE_STATE_DIR="$WORK/state" DROIDFORGE_LOG="$WORK/test.log"
 mkdir -p "$HOME"
 
 # --- 1. Syntax ----------------------------------------------------------------
-for f in setup.sh scripts/lib.sh scripts/versions.env scripts/termux-setup.sh scripts/debian-provision.sh; do
+for f in setup.sh doctor.sh scripts/lib.sh scripts/versions.env scripts/termux-setup.sh scripts/debian-provision.sh; do
   check "bash -n $f" bash -n "$REPO/$f"
 done
 
@@ -215,11 +217,92 @@ if [[ -f $REPO/setup.sh ]]; then
   check "summary has no port" not grep -q '37865' <<<"$summary"
   check "summary has reconnect command" grep -qF "bash $REPO/scripts/termux-setup.sh adb" <<<"$summary"
   check "summary mentions claude" grep -q 'Start the agent' <<<"$summary"
-  check "summary has a check command for Termux" \
-    grep -qF 'proot-distro login debian -- /root/.local/bin/droidforge-devkit check' <<<"$summary"
+  check "summary points to the doctor" grep -qF "bash $REPO/doctor.sh" <<<"$summary"
 fi
 
-# --- 6. Shell and dev kit agree ------------------------------------------------
+# --- 6. doctor ----------------------------------------------------------------
+if [[ -f $REPO/doctor.sh ]]; then
+  # The repo and setup's copy in Debian have the same fingerprint; a change shows.
+  eq "install_hash: copy matches clone" "$(install_hash "$FAKE_CLONE")" "$(install_hash "$DEBIAN_ROOTFS/opt/droidforge")"
+  echo "// changed" >>"$FAKE_CLONE/templates/hello-java/app/build.gradle"
+  check "install_hash: change detected" \
+    not test "$(install_hash "$FAKE_CLONE")" == "$(install_hash "$DEBIAN_ROOTFS/opt/droidforge")"
+
+  # Debian checks against a fake, fully set-up Debian.
+  DH="$WORK/deb-home" DF="$WORK/deb-fakes"
+  mkdir -p "$DF" "$DH/.local/bin" "$DH/.gradle"
+  fake() { printf '#!/usr/bin/env bash\n%s\n' "$2" >"$DF/$1"; chmod +x "$DF/$1"; }
+  fake dpkg-query 'printf "install ok installed"'
+  fake java 'echo "openjdk version \"21.0.5\"" >&2'
+  fake aapt2 'echo "Android Asset Packaging Tool (aapt) 2.19-debian"'
+  fake devkit 'echo "droidforge dev kit"; [[ -f $HOME/devkit-broken ]] && { echo "  ✗ No device"; exit 1; }; echo "All good."'
+  fake claude '[[ "$*" == "mcp get droidforge" && ! -f $HOME/no-mcp ]]'
+  mkdir -p "$DH/android-sdk/cmdline-tools/latest/bin" "$DH/android-sdk/licenses" \
+    "$DH/android-sdk/platforms/android-34" "$DH/android-sdk/build-tools/34.0.0"
+  printf '#!/usr/bin/env bash\necho 19.0\n' >"$DH/android-sdk/cmdline-tools/latest/bin/sdkmanager"
+  chmod +x "$DH/android-sdk/cmdline-tools/latest/bin/sdkmanager"
+  touch "$DH/android-sdk/licenses/android-sdk-license" "$DH/android-sdk/platforms/android-34/package.xml" \
+    "$DH/android-sdk/build-tools/34.0.0/package.xml"
+  # (aapt2 is the fake one here, so that's what Gradle must be told to use.)
+  printf 'android.aapt2FromMavenOverride=%s/aapt2\norg.gradle.jvmargs=-Xmx2g\n' "$DF" >"$DH/.gradle/gradle.properties"
+  printf '# >>> droidforge: android-sdk >>>\n# <<< droidforge: android-sdk <<<\n' >"$DH/.bashrc"
+  ln -s "$DF/devkit" "$DH/.local/bin/droidforge-devkit"
+  ln -s "$DF/claude" "$DH/.local/bin/claude"
+  echo 13.2 >"$WORK/debian_version"
+  run_deb_doctor() {
+    HOME="$DH" PATH="$DF:$PATH" DROIDFORGE_STATE_DIR="$DH/.local/state/droidforge" \
+      DF_INSTALLED="$DEBIAN_ROOTFS/opt/droidforge" bash -c '
+      . "$1/scripts/debian-provision.sh"
+      DEBIAN_AAPT2_PATH="$2/aapt2" DEBIAN_VERSION_FILE="$3"
+      state_set devkit_hash "$(devkit_hash "$DF_INSTALLED/devkit")"
+      deb_doctor' _ "$REPO" "$DF" "$WORK/debian_version" 2>&1
+  }
+  out=$(run_deb_doctor)
+  [[ $out == *"@@doctor 0 0" ]] || printf '%s\n' "$out"
+  eq "doctor (Debian): all good" "@@doctor 0 0" "$(tail -n1 <<<"$out")"
+  check "doctor (Debian): shows dev kit result" grep -q "reaches this device" <<<"$out"
+
+  rm "$DH/android-sdk/licenses/android-sdk-license"
+  printf 'android.aapt2FromMavenOverride=/x86/aapt2\n' >"$DH/.gradle/gradle.properties"
+  touch "$DH/devkit-broken" "$DH/no-mcp"
+  out=$(run_deb_doctor)
+  eq "doctor (Debian): 4 problems, 1 caution" "@@doctor 4 1" "$(tail -n1 <<<"$out")"
+  check "doctor: license fix" grep -q "license hasn't been accepted" <<<"$out"
+  check "doctor: wrong aapt2 named" grep -q "/x86/aapt2" <<<"$out"
+  check "doctor: dev kit output shown" grep -q "No device" <<<"$out"
+  check "doctor: mcp add fix" grep -q "claude mcp add --scope user droidforge" <<<"$out"
+  eq "doctor changes nothing" "android.aapt2FromMavenOverride=/x86/aapt2" "$(cat "$DH/.gradle/gradle.properties")"
+  check "doctor: no license written" not test -e "$DH/android-sdk/licenses/android-sdk-license"
+
+  # doctor.sh adds the Debian counts to its own and hides the marker line.
+  (
+    . "$REPO/doctor.sh"
+    DOCTOR_PROBLEMS=1 DOCTOR_CAUTIONS=0
+    dr_debian_checks printf 'one\n@@doctor 2 3\n' >"$WORK/dr.out"
+    echo "$DOCTOR_PROBLEMS $DOCTOR_CAUTIONS" >>"$WORK/dr.out"
+  )
+  eq "doctor.sh adds Debian counts" $'one\n3 3' "$(cat "$WORK/dr.out")"
+  ( . "$REPO/doctor.sh"; dr_debian_checks false >/dev/null; echo "$DOCTOR_PROBLEMS" >"$WORK/dr.out" )
+  eq "doctor.sh: Debian checks that stop count as a problem" "1" "$(cat "$WORK/dr.out")"
+fi
+
+# doctor.sh in a fake Termux: no ADB device, Debian not installed.
+if [[ -f $REPO/doctor.sh ]]; then
+  FT="$WORK/fake-termux" && mkdir -p "$FT/bin" "$FT/usr" "$FT/adb"
+  printf '#!/usr/bin/env bash\n[[ $1 == ro.build.version.sdk ]] && echo 37 || echo 17\n' >"$FT/bin/getprop"
+  printf '#!/usr/bin/env bash\nprintf "install ok installed"\n' >"$FT/bin/dpkg-query"
+  chmod +x "$FT/bin/"*
+  out=$(PREFIX="$WORK/com.termux/files/usr" PATH="$FT/bin:$PATH" FAKE_ADB_DIR="$FT/adb" \
+    DROIDFORGE_STATE_DIR="$FT/state" TERMUX_APK_RELEASE=GITHUB bash "$REPO/doctor.sh" 2>&1)
+  eq "doctor.sh exit code with problems" "1" "$?"
+  check "doctor.sh: ADB fix" grep -qF "Then run: bash $REPO/scripts/termux-setup.sh adb" <<<"$out"
+  check "doctor.sh: Debian missing" grep -q "Debian isn't installed" <<<"$out"
+  check "doctor.sh: summary" grep -q "problem(s) (marked ✗)" <<<"$out"
+  out=$(PREFIX=/usr bash "$REPO/doctor.sh" 2>&1)
+  check "doctor.sh outside Termux says where to run it" grep -q "Run this in the Termux app" <<<"$out"
+fi
+
+# --- 7. Shell and dev kit agree ------------------------------------------------
 check "dev kit default adb port matches versions.env" \
   grep -q "adb_server_port: str = \"$DEVKIT_ADB_SERVER_PORT\"" "$REPO/devkit/droidforge_devkit/config.py"
 check "dev kit venv path matches" grep -q "DEVKIT_VENV=\"\$HOME/\$DEVKIT_VENV_DIR\"" "$REPO/scripts/debian-provision.sh"

@@ -110,16 +110,8 @@ Claude Code asks before each tool call. To let it use droidforge's tools without
 `/permissions` in Claude Code and allow `mcp__droidforge` (all of droidforge's tools). It will
 still ask about anything else, such as shell commands.
 
-Other agents take the same command in their MCP settings. A project-level `.mcp.json`
-(read by Claude Code and several other agents) looks like this:
-
-```json
-{
-  "mcpServers": {
-    "droidforge": { "command": "/root/.local/bin/droidforge-devkit" }
-  }
-}
-```
+Other agents (Codex, Gemini CLI, opencode, …) take the same command in their MCP settings.
+See [docs/other-agents.md](../docs/other-agents.md).
 
 ## How it reaches the device
 

@@ -152,10 +152,10 @@ adb_find_connected() {
 
 # adb_try_connect_port PORT
 adb_try_connect_port() {
-  local serial="localhost:$1" out i
+  local serial="localhost:$1" out
   out=$(adb connect "$serial" 2>&1 || true)
   _log "adb connect $serial: $out"
-  for i in 1 2 3; do
+  for _ in 1 2 3; do
     if [[ $(adb_state "$serial") == device ]]; then
       ADB_SERIAL=$serial
       state_set adb_serial "$serial"
@@ -188,14 +188,14 @@ adb_auto_connect() {
 
 # Pair Termux's adb with this device (needed once). Returns 1 if pairing failed.
 adb_pair() {
-  local port="" code out i
+  local port="" code out
   say "Pairing is needed once. Put Settings and Termux side by side (split screen), then:"
   say "  1. Settings → Developer options → Wireless debugging (tap the words, not the switch)."
   say "  2. Tap 'Pair device with pairing code'. Leave that window open."
   pause_for_user "Press Enter when you can see the 6-digit code."
 
   info "Looking for the pairing port..."
-  for i in 1 2 3 4 5; do
+  for _ in 1 2 3 4 5; do
     port=$(adb_discover_ports _adb-tls-pairing._tcp | head -n1)
     [[ -n $port ]] && break
     sleep "$_SLEEP"
@@ -235,8 +235,8 @@ tx_setup_adb() {
   say "  • Settings → Developer options → Wireless debugging → ON."
   pause_for_user "Press Enter when Wireless debugging is on."
 
-  local attempt port
-  for attempt in 1 2 3; do
+  local port
+  for _ in 1 2 3; do
     if adb_auto_connect; then break; fi
 
     if ! state_has adb_paired; then
@@ -363,10 +363,18 @@ tx_phantom_android12() {
   warn "Not fixed. Long builds may get killed. You can run setup.sh again later to retry."
 }
 
+# Is Termux on the battery-optimization allow list ("Unrestricted")?
+# (Captured first: `grep -q` closing the pipe early would fail it under pipefail.)
+termux_unrestricted() {
+  local list
+  list=$(adb_get dumpsys deviceidle whitelist)
+  grep -q ',com\.termux,' <<<"$list"
+}
+
 tx_check_battery() {
   step "Letting Termux run in the background"
   # TODO(verify-on-device): "Unrestricted" battery shows up in the deviceidle whitelist.
-  if adb_get dumpsys deviceidle whitelist | grep -q ',com\.termux,'; then
+  if termux_unrestricted; then
     ok "Termux has unrestricted battery use"
     return 0
   fi
@@ -377,7 +385,7 @@ tx_check_battery() {
   say "Otherwise Android pauses Termux (and your build) when the screen turns off."
   say "  Settings → Apps → Termux → Battery → Unrestricted."
   pause_for_user "Press Enter when done."
-  if adb_get dumpsys deviceidle whitelist | grep -q ',com\.termux,'; then
+  if termux_unrestricted; then
     ok "Termux has unrestricted battery use"
   else
     info "Couldn't confirm it automatically. If builds stop when the screen is off, check this setting again."

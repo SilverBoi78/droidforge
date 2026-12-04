@@ -310,3 +310,24 @@ Termux, proot-distro (Termux team), Debian's Android tools packagers (aapt/aapt2
     - Phone mode (`DROIDFORGE_RETURN_TO_TERMUX=on`, checklist step 5) hasn't been tried.
     - `RESUMED_RE` isn't confirmed on Android 17. If the format doesn't match, `resumed_packages()` is empty and the "another app in front" check is skipped without a word. Check with `adb shell "dumpsys activity activities | grep ResumedActivity"`.
     - Typing `%` isn't tested (only numbers were typed).
+
+- **2026-12-03 — M5 started: `doctor.sh`, troubleshooting, other agents.**
+  - `doctor.sh` runs in Termux and changes nothing. The one exception: it reconnects ADB if the port changed, and tells the dev kit in Debian the new port.
+    - It checks the device, ADB, child process restrictions, battery, and the Termux packages.
+    - It checks Debian, and whether the clone has changes that `setup.sh` hasn't installed yet. That check compares a fingerprint of the files with `/opt/droidforge`.
+    - Each failed check prints ✗ with a one-line fix. Smaller worries print `!`. It exits 1 if anything failed.
+  - The Debian checks are `debian-provision.sh --doctor`, so they share setup's variables. They cover the packages, Java, aapt2, the sdkmanager version, the license, the SDK packages, the Gradle override, the dev kit (installed, up to date, and `droidforge-devkit check`), and Claude Code's MCP registration.
+    - `doctor.sh` copies the clone's version into Debian for each run, so it never runs old checks.
+    - Run inside Debian by mistake, it checks Debian's half and says so.
+  - ShellCheck is now clean (installed from PyPI's `shellcheck-py` on the laptop). It found a real bug: the battery check used `grep -q` in a pipe under `pipefail`, and could miss that Termux is unrestricted.
+  - `docs/troubleshooting.md` is organized by symptom. `docs/other-agents.md` covers Codex (syntax checked with the installed CLI), and Gemini CLI and opencode (from their docs; opencode uses the newer `mcp.servers` format). Only Claude Code has actually been tested.
+  - `docs/how-it-works.md` from §5 was skipped: the README and `devkit/README.md` already cover it.
+  - Laptop: 92 shell checks, including the doctor against a fake Debian and a fake Termux.
+  - **M5 device test (Tab S9):**
+    1. `git pull`, then `bash doctor.sh`. Expect one `!` ("changes that aren't installed yet"), because setup hasn't run since the pull.
+    2. `bash setup.sh`, then `bash doctor.sh` again. Expect no ✗.
+    3. Turn Wireless debugging off, then run `bash doctor.sh`. Expect ✗ "ADB isn't connected", with the fix. Turn it back on.
+  - Still to do for M5:
+    - screenshots for the README and `manual-steps.md`, which need the user;
+    - a final check of the repo and its history for anything private;
+    - making the repo public, which needs the user's go-ahead.

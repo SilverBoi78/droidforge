@@ -7,6 +7,7 @@
 # Options:
 #   (none)           install Java, aapt2, the Android SDK and Gradle settings
 #   --build-sample   build templates/hello-java in ~/droidforge-hello
+#   --doctor         check the Debian side without changing anything (doctor.sh uses this)
 #   --help
 #
 # Safe to run again: every step checks first and skips what's already done.
@@ -25,6 +26,7 @@ export PATH="$CMDLINE_TOOLS_DIR/bin:$PATH"
 SAMPLE_DIR="$HOME/droidforge-hello"
 DEVKIT_VENV="$HOME/$DEVKIT_VENV_DIR"
 DEVKIT_BIN="$HOME/.local/bin/droidforge-devkit"
+DEBIAN_VERSION_FILE="/etc/debian_version"
 
 deb_check_environment() {
   step "Checking Debian"
@@ -207,6 +209,12 @@ deb_gradle_properties() {
   info "Gradle prints a warning about an 'experimental option' for aapt2. That's expected."
 }
 
+# devkit_hash DIR  — fingerprint of the dev kit's source files (tests excluded).
+devkit_hash() {
+  (cd "$1" && find . -type f -not -path './tests/*' -not -name '*.pyc' | LC_ALL=C sort |
+    xargs sha256sum | sha256sum | cut -c1-16)
+}
+
 # The dev kit is the MCP server that gives the coding agent its build/test tools.
 deb_install_devkit() {
   step "droidforge dev kit (the agent's build and test tools)"
@@ -214,8 +222,7 @@ deb_install_devkit() {
   [[ -f $src/pyproject.toml ]] ||
     die "The dev kit files are missing from $src." "Run bash setup.sh again in Termux."
   # Reinstall only when the dev kit's files changed since the last install.
-  hash=$(cd "$src" && find . -type f -not -path './tests/*' -not -name '*.pyc' | LC_ALL=C sort |
-    xargs sha256sum | sha256sum | cut -c1-16)
+  hash=$(devkit_hash "$src")
   if [[ -x $DEVKIT_VENV/bin/droidforge-devkit && $(state_get devkit_hash) == "$hash" ]]; then
     ok "Already installed and up to date"
   else
@@ -266,6 +273,132 @@ deb_build_sample() {
   ok "Built $SAMPLE_DIR/app/build/outputs/apk/debug/app-debug.apk"
 }
 
+# ---------------------------------------------------------------------------
+# --doctor: check everything above without changing anything (doctor.sh runs this).
+# ---------------------------------------------------------------------------
+DF_INSTALLED="${DF_INSTALLED:-/opt/droidforge}"   # where setup.sh put the copy
+DOCTOR_TIMEOUT="${DOCTOR_TIMEOUT:-180}"
+FIX_SETUP="Run bash setup.sh in Termux (it only redoes what's missing)."
+
+# with_timeout CMD...  — run with a time limit if `timeout` exists.
+with_timeout() { if have timeout; then timeout "$DOCTOR_TIMEOUT" "$@"; else "$@"; fi; }
+
+claude_path() {
+  local p
+  for p in "$HOME/.local/bin/claude" /usr/local/bin/claude /usr/bin/claude; do
+    [[ -x $p ]] && { printf '%s\n' "$p"; return 0; }
+  done
+  return 1
+}
+
+deb_doctor() {
+  step "Debian packages"
+  if [[ ! -f $DEBIAN_VERSION_FILE ]]; then
+    bad "This isn't Debian." "$FIX_SETUP"
+    printf '@@doctor %d %d\n' "$DOCTOR_PROBLEMS" "$DOCTOR_CAUTIONS"
+    return 0
+  fi
+  ok "Debian $(cat "$DEBIAN_VERSION_FILE") on $(uname -m)"
+
+  local -a want missing=()
+  local p out ver
+  read -r -a want <<<"$DEBIAN_PACKAGES"
+  for p in "${want[@]}"; do pkg_installed "$p" || missing+=("$p"); done
+  if ((${#missing[@]} == 0)); then
+    ok "Debian packages installed"
+  else
+    bad "Missing Debian packages: ${missing[*]}" "$FIX_SETUP"
+  fi
+
+  step "Java and aapt2"
+  if have java && out=$(java -version 2>&1); then
+    ok "$(head -n1 <<<"$out")"
+  else
+    bad "Java doesn't run." "Inside Debian: apt-get install default-jdk-headless"
+  fi
+  if out=$("$DEBIAN_AAPT2_PATH" version 2>&1); then
+    ok "aapt2 (ARM, from Debian): $(head -n1 <<<"$out")"
+  else
+    bad "$DEBIAN_AAPT2_PATH is missing or doesn't run." "Inside Debian: apt-get install --reinstall aapt"
+  fi
+
+  step "Android SDK ($ANDROID_HOME)"
+  if [[ -x $SDKMANAGER ]]; then
+    ver=$(sdkmanager_version) || true
+    if [[ $ver == "$CMDLINE_TOOLS_VERSION" ]]; then
+      ok "SDK command-line tools $ver (the tested version)"
+    else
+      bad "sdkmanager reports '${ver:-nothing}', expected $CMDLINE_TOOLS_VERSION." \
+        "Newer versions call an x86-only program and fail on ARM. $FIX_SETUP It offers to replace them."
+    fi
+  else
+    bad "The SDK command-line tools aren't installed." "$FIX_SETUP"
+  fi
+  if [[ -f $ANDROID_HOME/licenses/android-sdk-license ]]; then
+    ok "SDK license accepted"
+  else
+    bad "The Android SDK license hasn't been accepted." "$FIX_SETUP It shows the license and asks you."
+  fi
+  missing=()
+  read -r -a want <<<"$SDK_PACKAGES"
+  for p in "${want[@]}"; do
+    [[ -f $ANDROID_HOME/$(sdk_package_dir "$p")/package.xml ]] || missing+=("$p")
+  done
+  if ((${#missing[@]} == 0)); then
+    ok "SDK packages: $SDK_PACKAGES"
+  else
+    bad "Missing SDK packages: ${missing[*]}" "$FIX_SETUP"
+  fi
+
+  step "Gradle settings"
+  local gp="$HOME/.gradle/gradle.properties" cur
+  cur=$(prop_get "$gp" android.aapt2FromMavenOverride)
+  if [[ $cur == "$DEBIAN_AAPT2_PATH" ]]; then
+    ok "Gradle uses Debian's ARM aapt2"
+  elif [[ -z $cur ]]; then
+    bad "Gradle isn't told to use Debian's aapt2, so builds fail with an aapt2 error." "$FIX_SETUP"
+  else
+    bad "Gradle uses aapt2 from '$cur'." "Set android.aapt2FromMavenOverride=$DEBIAN_AAPT2_PATH in $gp, or run bash setup.sh in Termux."
+  fi
+  cur=$(prop_get "$gp" org.gradle.jvmargs)
+  if [[ -n $cur ]]; then ok "Gradle memory setting: $cur"; else caution "No Gradle memory setting (org.gradle.jvmargs)." "$FIX_SETUP"; fi
+  if has_block "$HOME/.bashrc" android-sdk || grep -q 'ANDROID_HOME=' "$HOME/.bashrc" 2>/dev/null; then
+    ok "ANDROID_HOME and PATH are set in ~/.bashrc"
+  else
+    caution "ANDROID_HOME isn't set in ~/.bashrc, so 'droidforge-devkit' may not be found." "$FIX_SETUP"
+  fi
+
+  step "Dev kit (the agent's build and test tools)"
+  if [[ ! -x $DEVKIT_BIN ]]; then
+    bad "The dev kit isn't installed." "$FIX_SETUP"
+  else
+    if [[ -f $DF_INSTALLED/devkit/pyproject.toml && $(state_get devkit_hash) != "$(devkit_hash "$DF_INSTALLED/devkit")" ]]; then
+      caution "The installed dev kit is older than droidforge's files." "$FIX_SETUP"
+    else
+      ok "Installed: $DEVKIT_BIN"
+    fi
+    if out=$(cd "$HOME" && with_timeout "$DEVKIT_BIN" check 2>&1); then
+      ok "It reaches this device over ADB"
+    else
+      bad "The dev kit's own check found problems:"
+      printf '%s\n' "$out" | sed 's/^/       /'
+    fi
+  fi
+
+  step "Claude Code"
+  local claude
+  if ! claude=$(claude_path); then
+    info "Not installed (optional). To install: curl -fsSL $CLAUDE_INSTALL_URL | bash"
+  elif with_timeout "$claude" mcp get droidforge >/dev/null 2>&1; then
+    ok "Installed, and droidforge's tools are connected"
+  else
+    bad "Claude Code doesn't know about droidforge's tools." \
+      "Inside Debian: claude mcp add --scope user droidforge -- $DEVKIT_BIN"
+  fi
+  # For doctor.sh, which adds these to its own counts.
+  printf '@@doctor %d %d\n' "$DOCTOR_PROBLEMS" "$DOCTOR_CAUTIONS"
+}
+
 deb_main() {
   set -euo pipefail
   case "${1:-}" in
@@ -285,7 +418,8 @@ deb_main() {
       deb_check_environment
       deb_build_sample
       ;;
-    -h | --help) sed -n '2,12p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' ;;
+    --doctor) deb_doctor ;;
+    -h | --help) sed -n '2,13p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' ;;
     *)
       echo "Unknown option: $1  (try --help)" >&2
       exit 2

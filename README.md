@@ -75,18 +75,25 @@ mirrors Android CLI's command names where it makes sense.
 After a reboot, Wireless debugging gets a new port. Reconnect with
 `bash scripts/termux-setup.sh adb` (in Termux, inside the `droidforge` folder).
 
+**Something not working?** Run `bash doctor.sh` in Termux. It checks the whole setup, changes
+nothing, and says how to fix each problem. More in [docs/troubleshooting.md](docs/troubleshooting.md).
+
+**Other coding agents** (Codex, Gemini CLI, opencode): see [docs/other-agents.md](docs/other-agents.md).
+
 ## What's in the repo
 
 | Path | What it is | Status |
 |---|---|---|
 | `docs/PLAN.md` | Full project plan and the verified manual recipe | ✅ |
 | `docs/manual-steps.md` | Phone settings you have to change by hand | ✅ |
+| `docs/troubleshooting.md` | Common problems and how to fix them | ✅ |
+| `docs/other-agents.md` | Using the dev kit with Codex, Gemini CLI, opencode | ✅ (only Claude Code tested) |
 | `scripts/versions.env` | Every pinned version, URL and checksum in one place | ✅ |
 | `templates/hello-java/` | Smallest app that builds on ARM | ✅ |
 | `setup.sh`, `scripts/*.sh` | One-command setup, safe to re-run | ✅ |
 | `tests/run-shell-tests.sh` | Tests for the setup scripts; run on any computer, no device needed | ✅ |
 | `devkit/` | MCP server with the agent's build/test tools ([details](devkit/README.md)) | ✅ |
-| `doctor.sh` | Checks your setup and explains how to fix problems | M5 |
+| `doctor.sh` | Checks your setup and explains how to fix problems | ✅ written, testing on device |
 
 ## Tested devices
 

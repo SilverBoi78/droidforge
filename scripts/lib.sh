@@ -26,7 +26,7 @@ _log() {
   printf '%s %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*" >>"$DROIDFORGE_LOG" 2>/dev/null || true
 }
 
-_step_n=0
+_step_n=${_STEP_OFFSET:-0}  # doctor.sh continues its numbering inside Debian
 part() { _step_n=0; printf '\n%s=== %s ===%s\n' "$_B" "$*" "$_N"; _log "PART $*"; }
 step() { _step_n=$((_step_n + 1)); printf '\n%s%d. %s%s\n' "$_B" "$_step_n" "$*" "$_N"; _log "STEP $_step_n $*"; }
 say()  { printf '   %s\n' "$*"; }
@@ -43,6 +43,27 @@ die() {
   for line in "$@"; do printf '     → %s\n' "$line" >&2; done
   printf '     (Details are logged in %s)\n' "$DROIDFORGE_LOG" >&2
   exit 1
+}
+
+# doctor.sh: checks that report a problem and go on (they never exit).
+DOCTOR_PROBLEMS=0 DOCTOR_CAUTIONS=0
+# bad "what's wrong" ["how to fix it" ...]
+bad() {
+  DOCTOR_PROBLEMS=$((DOCTOR_PROBLEMS + 1))
+  printf '   %s✗%s %s\n' "$_R" "$_N" "$1"
+  _log "BAD $1"
+  shift
+  local line
+  for line in "$@"; do printf '     → %s\n' "$line"; done
+}
+# caution "something that may cause trouble" ["what to do" ...]
+caution() {
+  DOCTOR_CAUTIONS=$((DOCTOR_CAUTIONS + 1))
+  printf '   %s!%s %s\n' "$_Y" "$_N" "$1"
+  _log "CAUTION $1"
+  shift
+  local line
+  for line in "$@"; do printf '     → %s\n' "$line"; done
 }
 
 # ---------------------------------------------------------------------------
@@ -77,6 +98,7 @@ ask_yes_no() {
 
 # pause_for_user ["message"]  — wait for Enter.
 pause_for_user() {
+  # shellcheck disable=SC2034  # the answer itself isn't used
   local dummy
   _read_line dummy "   ${_C}→${_N} ${1:-Press Enter to continue.} "
 }
@@ -171,12 +193,11 @@ has_block() { [[ -f $1 ]] && grep -qxF "$(_block_begin "$2")" "$1"; }
 
 # add_block FILE NAME CONTENT  — append a marked block (caller checks has_block first).
 add_block() {
-  local file=$1
+  local file=$1 sep=''
   mkdir -p "$(dirname "$file")"
-  {
-    if [[ -s $file && -n $(tail -c1 "$file") ]]; then printf '\n'; fi
-    printf '%s\n%s\n%s\n' "$(_block_begin "$2")" "$3" "$(_block_end "$2")"
-  } >>"$file"
+  # Start on a new line if the file doesn't end with one.
+  if [[ -s $file && -n $(tail -c1 "$file") ]]; then sep=$'\n'; fi
+  printf '%s%s\n%s\n%s\n' "$sep" "$(_block_begin "$2")" "$3" "$(_block_end "$2")" >>"$file"
 }
 
 # ---------------------------------------------------------------------------
@@ -211,6 +232,20 @@ redact() {
   sed -E \
     -e 's/([0-9]{1,3}\.){3}[0-9]{1,3}/x.x.x.x/g' \
     -e 's/adb-[A-Za-z]*[0-9][A-Za-z0-9]*-[A-Za-z0-9]+/adb-XXXX/g'
+}
+
+# install_hash DIR  — fingerprint of what setup.sh copies into Debian (/opt/droidforge), so
+# doctor.sh can tell whether the clone was updated (git pull) without running setup.sh again.
+# DIR is the repo or the copy; both have the same layout. Local junk (venvs, caches) is ignored.
+install_hash() {
+  (
+    cd "$1" 2>/dev/null || exit 0
+    {
+      printf '%s\0' scripts/lib.sh scripts/versions.env scripts/debian-provision.sh
+      find templates devkit \( -name .venv -o -name __pycache__ -o -name '*.egg-info' \
+        -o -name .pytest_cache \) -prune -o -type f -print0 2>/dev/null
+    } | LC_ALL=C sort -z | xargs -0 sha256sum 2>&1 | sha256sum | cut -c1-16
+  )
 }
 
 # sdk_package_dir "platforms;android-34"  → platforms/android-34
